@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: im-whatsapp-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: im_user
+      POSTGRES_PASSWORD: im_local_dev_password
+      POSTGRES_DB: instituto_mix_atendimento
+    ports:
+      - "5432:5432"
+    volumes:
+      - im_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U im_user -d instituto_mix_atendimento"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  im_pgdata:

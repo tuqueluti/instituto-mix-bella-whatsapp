@@ -1,0 +1,300 @@
+{
+  "instituicao": "Instituto Mix de Profissões e canais oficiais vinculados",
+  "data_consulta": "2026-12-01",
+  "uso": "Referência pública para identificação do assunto. Todos os itens têm disponibilidade local a confirmar. As fichas não autorizam comercialização automática.",
+  "limites": "A pesquisa verificou as entradas relacionadas abaixo. Pós-graduação permanece pendente de catálogo oficial específico. O portal de graduação inclui vitrines dinâmicas. A relação não mede o tamanho total do portfólio nem o número de turmas abertas.",
+  "diretorios": [
+    "https://institutomix.com.br/graduacao",
+    "https://centrouniversitarioim.com.br/",
+    "https://institutomix.com.br/tecmix",
+    "https://tecmixbrasil.com.br/cursos",
+    "https://institutomix.com.br/eja",
+    "https://institutomix.com.br/transito",
+    "https://institutomix.com.br/campanhas/clube-do-amigo"
+  ],
+  "grupos": [
+    {
+      "linha": "Graduação",
+      "escopo": "Fichas de graduação localizadas nos canais oficiais. Reconsultar o catálogo do Centro Universitário IM para descobrir outras graduações, o tipo de diploma, os atos e a oferta por polo.",
+      "itens": [
+        {
+          "nome": "Engenharia Ambiental",
+          "fonte": "https://centrouniversitarioim.com.br/engenharia-ambiental"
+        },
+        {
+          "nome": "Estética e Cosmética",
+          "fonte": "https://centrouniversitarioim.com.br/estetica-e-cosmetica"
+        },
+        {
+          "nome": "Marketing Digital",
+          "fonte": "https://centrouniversitarioim.com.br/marketing-digital"
+        },
+        {
+          "nome": "Design Gráfico",
+          "fonte": "https://centrouniversitarioim.com.br/design-grafico"
+        },
+        {
+          "nome": "Gestão de Recursos Humanos",
+          "fonte": "https://centrouniversitarioim.com.br/gestao-recursos-humanos"
+        },
+        {
+          "nome": "Gestão Comercial",
+          "fonte": "https://centrouniversitarioim.com.br/gestao-comercial"
+        },
+        {
+          "nome": "Licenciatura em Artes",
+          "fonte": "https://centrouniversitarioim.com.br/licenciatura-artes"
+        },
+        {
+          "nome": "Licenciatura em Educação Física",
+          "fonte": "https://centrouniversitarioim.com.br/licenciatura-educacao-fisica"
+        },
+        {
+          "nome": "Fisioterapia",
+          "fonte": "https://centrouniversitarioim.com.br/fisioterapia"
+        },
+        {
+          "nome": "Licenciatura em História",
+          "fonte": "https://centrouniversitarioim.com.br/historia"
+        },
+        {
+          "nome": "Licenciatura em Geografia",
+          "fonte": "https://centrouniversitarioim.com.br/geografia"
+        },
+        {
+          "nome": "Análise e Desenvolvimento de Sistemas",
+          "fonte": "https://centrouniversitarioim.com.br/analise-e-desenvolvimento-de-sistemas"
+        },
+        {
+          "nome": "Engenharia Mecatrônica",
+          "fonte": "https://centrouniversitarioim.com.br/engenharia-mecatronica"
+        },
+        {
+          "nome": "Engenharia Mecânica",
+          "fonte": "https://centrouniversitarioim.com.br/engenharia-mecanica"
+        },
+        {
+          "nome": "Banco de Dados",
+          "fonte": "https://centrouniversitarioim.com.br/banco-de-dados"
+        },
+        {
+          "nome": "Ciências Contábeis",
+          "fonte": "https://centrouniversitarioim.com.br/ciencias-contabeis"
+        },
+        {
+          "nome": "Administração",
+          "fonte": "https://centrouniversitarioim.com.br/administracao"
+        },
+        {
+          "nome": "Engenharia de Controle e Automação",
+          "fonte": "https://www.centrouniversitarioim.com.br/engenharia-de-controle-e-automacao"
+        },
+        {
+          "nome": "Educação Física",
+          "fonte": "https://centrouniversitarioim.com.br/educacao-fisica",
+          "nota": "Bacharelado. Há outra ficha para a licenciatura."
+        },
+        {
+          "nome": "Energias Renováveis",
+          "fonte": "https://centrouniversitarioim.com.br/energias-renovaveis"
+        },
+        {
+          "nome": "Engenharia de Software",
+          "fonte": "https://centrouniversitarioim.com.br/engenharia-de-software"
+        },
+        {
+          "nome": "Marketing",
+          "fonte": "https://centrouniversitarioim.com.br/marketing"
+        },
+        {
+          "nome": "Nutrição",
+          "fonte": "https://centrouniversitarioim.com.br/nutricao"
+        },
+        {
+          "nome": "Engenharia Elétrica",
+          "fonte": "https://centrouniversitarioim.com.br/engenharia-eletrica"
+        },
+        {
+          "nome": "Gastronomia",
+          "fonte": "https://institutomix.com.br/graduacao-gastronomia/"
+        },
+        {
+          "nome": "Pedagogia",
+          "fonte": "https://institutomix.com.br/graduacao-pedagogia/"
+        },
+        {
+          "nome": "Sistema de Informação",
+          "fonte": "https://institutomix.com.br/graduacao-sistema-informacao"
+        }
+      ]
+    },
+    {
+      "linha": "Tecmix",
+      "escopo": "Destaques identificados na página da Tecmix. Auxiliar de Saúde Bucal exige classificação conforme a ficha específica.",
+      "itens": [
+        {
+          "nome": "Auxiliar de Saúde Bucal",
+          "fonte": "https://tecmixbrasil.com.br/cursos/auxiliar-de-saude-bucal"
+        },
+        {
+          "nome": "Enfermagem",
+          "fonte": "https://tecmixbrasil.com.br/cursos/enfermagem"
+        },
+        {
+          "nome": "Técnico em Informática",
+          "fonte": "https://tecmixbrasil.com.br/cursos/tecnico-em-informatica"
+        }
+      ]
+    },
+    {
+      "linha": "Educação de Jovens e Adultos",
+      "escopo": "Programa educacional com a ETP. A equipe verifica requisitos atuais da etapa, polo e autoridade competente antes de orientar a matrícula.",
+      "itens": [
+        {
+          "nome": "EJA",
+          "fonte": "https://institutomix.com.br/eja",
+          "nota": "A página nacional descreve EJA com a ETP. A Tecmix também apresenta EJA Ensino Médio. Para a etapa pretendida, conferir a oferta do polo."
+        }
+      ]
+    },
+    {
+      "linha": "Trânsito – parceria com Aprovat",
+      "escopo": "Títulos documentados em duas famílias do portal nacional e em página de parceria. Revalidar regras da UF e elegibilidade com a operação de trânsito.",
+      "itens": [
+        {
+          "nome": "Reciclagem para Condutores Infratores",
+          "fonte": "https://institutomix.com.br/transito/reciclagem"
+        },
+        {
+          "nome": "Preventivo de Reciclagem",
+          "fonte": "https://institutomix.com.br/transito/reciclagem"
+        },
+        {
+          "nome": "Atualização para Renovação CNH",
+          "fonte": "https://institutomix.com.br/transito/reciclagem"
+        },
+        {
+          "nome": "Condutores de Transporte de Produtos Perigosos",
+          "fonte": "https://institutomix.com.br/transito/especializacao"
+        },
+        {
+          "nome": "Condutores de Transporte Escolar",
+          "fonte": "https://institutomix.com.br/transito/especializacao"
+        },
+        {
+          "nome": "Condutores de Transporte Coletivo de Passageiros",
+          "fonte": "https://institutomix.com.br/transito/especializacao"
+        },
+        {
+          "nome": "Condutores de Veículos de Cargas Indivisíveis",
+          "fonte": "https://institutomix.com.br/transito/especializacao"
+        },
+        {
+          "nome": "Condutores de Veículos de Emergência",
+          "fonte": "https://institutomix.com.br/aprovat/uai"
+        }
+      ]
+    },
+    {
+      "linha": "Produtos, serviços e programas",
+      "escopo": "Cada registro informa o contexto de uso. Benefícios e campanhas dependem do regulamento vigente e de confirmação pela unidade.",
+      "itens": [
+        {
+          "nome": "ImLabs",
+          "fonte": "https://franquiainstitutomix.com.br/imlabs/",
+          "nota": "Solução de educação digital para organizações. Encaminhar consultas comerciais ao canal empresarial."
+        },
+        {
+          "nome": "Certificado digital",
+          "fonte": "https://www.institutomix.com.br/certificados/",
+          "nota": "Orientar o aluno a usar o canal oficial de certificados."
+        },
+        {
+          "nome": "Ouvidoria",
+          "fonte": "https://institutomix.com.br/ouvidoria-im/",
+          "nota": "Canal institucional de manifestações. Oferecer o link à pessoa que pedir essa via."
+        },
+        {
+          "nome": "IM Pay Estudantil",
+          "fonte": "https://institutomix.com.br/impay-estudantil/",
+          "nota": "Programa de auxílio para cursos livres. Encaminhar ao canal oficial para análise individual."
+        },
+        {
+          "nome": "IM Pay",
+          "fonte": "https://institutomix.com.br/impay-estudantil/",
+          "nota": "Solução de pagamento. Direcionar à área autorizada, sem colher dados de cartão."
+        },
+        {
+          "nome": "Missão Qualifica Brasil",
+          "fonte": "https://institutomix.com.br/missao-qualifica",
+          "nota": "Campanha de acesso à qualificação. Condições e datas dependem de regulamento vigente."
+        },
+        {
+          "nome": "Agência IM",
+          "fonte": "https://www.institutomix.com.br/agencia/pagina-inicial",
+          "nota": "Orientação para empregabilidade, teste e encaminhamento para vagas, conforme disponibilidade. Contratação depende da empresa."
+        },
+        {
+          "nome": "Gestão Profissional e Pessoal (GPP)",
+          "fonte": "https://institutomix.com.br/",
+          "nota": "Curso complementar divulgado em oferta da rede."
+        },
+        {
+          "nome": "Negócio na Prática",
+          "fonte": "https://institutomix.com.br/campanhas/clube-do-amigo",
+          "nota": "Curso extra citado na página de benefícios."
+        },
+        {
+          "nome": "Portal do Aluno e app Mundo IM",
+          "fonte": "https://institutomix.com.br/campanhas/clube-do-amigo",
+          "nota": "Conteúdos, avisos da escola e acesso do aluno."
+        },
+        {
+          "nome": "Ensino híbrido",
+          "fonte": "https://institutomix.com.br/",
+          "nota": "Aulas presenciais com apoio de plataforma. Conferir como funciona para o curso procurado."
+        },
+        {
+          "nome": "Materiais didáticos",
+          "fonte": "https://institutomix.com.br/",
+          "nota": "Recursos de apoio ao aluno. Confirmar inclusão por curso e contrato."
+        },
+        {
+          "nome": "Cursos Interativos",
+          "fonte": "https://institutomix.com.br/cursos-interativos/",
+          "nota": "Metodologia que combina recursos digitais e acompanhamento de monitor. Pesquisar a ficha do curso para detalhes."
+        },
+        {
+          "nome": "Comunidade de Negócios",
+          "fonte": "https://institutomix.com.br/campanhas/clube-do-amigo",
+          "nota": "Benefício para alunos em página institucional. Consultar acesso e condições."
+        },
+        {
+          "nome": "Gerencia AI",
+          "fonte": "https://institutomix.com.br/blog/gerencia-ai-plataforma-para-alunos-gerenciarem-o-proprio-negocio-o-im-tem/",
+          "nota": "Referência histórica publicada sobre o lançamento de 2024. Confirmar com a unidade antes de oferecer acesso."
+        },
+        {
+          "nome": "Assistência pós-curso",
+          "fonte": "https://institutomix.com.br/campanhas/clube-do-amigo",
+          "nota": "Orientações com instrutor conforme condições da rede e da escola."
+        },
+        {
+          "nome": "Garantia de Aprendizado",
+          "fonte": "https://institutomix.com.br/campanhas/clube-do-amigo",
+          "nota": "Refazer módulo depende dos critérios e prazos previstos no regulamento aplicável."
+        },
+        {
+          "nome": "Franquias Instituto Mix",
+          "fonte": "https://franquiainstitutomix.com.br/",
+          "nota": "Informações comerciais para investidores. Direcionar à equipe de expansão."
+        },
+        {
+          "nome": "Vestibular pelo WhatsApp",
+          "fonte": "https://centrouniversitarioim.com.br/",
+          "nota": "Serviço divulgado pelo Centro Universitário IM. A confirmação compete ao canal acadêmico."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "name": "instituto-mix-central-whatsapp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Central de atendimento omnichannel (texto, audio e chamadas nativas WhatsApp Business Calling) do Instituto Mix de Profissoes",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx src/runtime/dev-all.ts",
+    "start": "tsx src/runtime/dev-all.ts",
+    "start:api": "tsx src/server/main.ts",
+    "start:voice": "tsx src/voice/main.ts",
+    "start:worker": "tsx src/worker/main.ts",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "demo:first-attendance": "tsx scripts/reproduce-first-attendance.ts",
+    "catalog:sync": "tsx scripts/sync-catalog.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.2.17",
+    "express": "^4.21.2",
+    "lucide-react": "^0.475.0",
+    "pg": "^8.13.3",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "ws": "^8.18.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.13.4",
+    "@types/pg": "^8.11.11",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@types/ws": "^8.5.14",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.7"
+  }
+}

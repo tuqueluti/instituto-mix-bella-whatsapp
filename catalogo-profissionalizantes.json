@@ -1,0 +1,602 @@
+{
+  "coleta": "2026-12-01",
+  "tipo": "Amostra documentada do catálogo público profissionalizante nacional e do portfólio institucional da franqueadora.",
+  "regras_de_uso": [
+    "Consulte a página de área em cada grupo para localizar os cartões que originaram os registros. A ficha aponta para o endereço do link do cartão e seu estado indica o nível de confirmação.",
+    "As duas fontes se sobrepõem. Conte separadamente as listagens ou reconcilie por identificador homologado, mantendo os nomes de origem.",
+    "Valide unidades, turmas, datas, preços, bolsas, duração e estoque com oferta local vigente. Ficha ausente na coleta ou nome divergente requer consulta à fonte.",
+    "A cobertura é parcial. A navegação da rede inclui outras linhas educacionais. Não use o número de registros como total de cursos da instituição."
+  ],
+  "cobertura": {
+    "areas_nacionais": 10,
+    "cartoes_nacionais": 81,
+    "fichas_com_titulo": 74,
+    "areas_franqueadora": 12,
+    "titulos_franqueadora": 90
+  },
+  "catalogo_nacional": {
+    "indice": "https://institutomix.com.br/cursos/",
+    "areas": {
+      "beleza": {
+        "pagina": "https://institutomix.com.br/escola-da-beleza",
+        "titulos": [
+          {
+            "nome": "Designer do Olhar",
+            "ficha": "https://institutomix.com.br/designer-do-olhar",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Alongamento de Unhas",
+            "ficha": "https://institutomix.com.br/alongamento-de-unhas",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Barbeiro Profissional",
+            "ficha": "https://institutomix.com.br/barbeiro-profissional",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Cabeleireiro Profissional",
+            "ficha": "https://institutomix.com.br/cabeleireiro-profissional",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Design de Sobrancelhas",
+            "ficha": "https://institutomix.com.br/design-de-sobrancelhas",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Depilação Profissional",
+            "ficha": "https://institutomix.com.br/depilacao-profissional",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Manicure e Pedicure",
+            "ficha": "https://institutomix.com.br/manicure-e-pedicure",
+            "verificacao": "ficha_com_titulo",
+            "nome_no_cartao": "Manicure e pedicure profissional"
+          },
+          {
+            "nome": "Maquiagem Profissional",
+            "ficha": "https://institutomix.com.br/maquiagem-profissional",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Lash Designer",
+            "ficha": "https://institutomix.com.br/lash-designer",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Micropigmentação",
+            "ficha": "https://institutomix.com.br/micropigmentacao",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Microblading",
+            "ficha": "https://institutomix.com.br/microblading",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Micropigmentação labial",
+            "ficha": "https://institutomix.com.br/micropigmentacao-labial",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Penteados, Tranças e Megahair",
+            "ficha": "https://institutomix.com.br/penteados-trancas-megahair",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Designer de Sobrancelhas",
+            "ficha": "https://institutomix.com.br/designer-de-sobrancelhas",
+            "verificacao": "ficha_com_titulo"
+          }
+        ]
+      },
+      "saude": {
+        "pagina": "https://institutomix.com.br/escola-da-saude",
+        "titulos": [
+          {
+            "nome": "Atendente de Farmácia e Drogaria",
+            "ficha": "https://institutomix.com.br/atendente-de-farmacia-e-drogaria",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Assistente de Laboratório e Análises Clínicas",
+            "ficha": "https://institutomix.com.br/assistente-de-laboratorio-e-analises-clinicas",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Auxiliar de Veterinário",
+            "ficha": "https://institutomix.com.br/auxiliar-de-veterinario",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Banho e Tosa",
+            "ficha": "https://institutomix.com.br/banho-e-tosa",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Cuidador de Idosos",
+            "ficha": "https://institutomix.com.br/cuidador-de-idosos",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Massagem Profissional",
+            "ficha": "https://institutomix.com.br/massagem-profissional",
+            "verificacao": "ficha_com_titulo"
+          }
+        ]
+      },
+      "administracao": {
+        "pagina": "https://institutomix.com.br/escola-da-administracao",
+        "titulos": [
+          {
+            "nome": "Técnicas Administrativas",
+            "ficha": "https://institutomix.com.br/tecnicas-administrativas",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Administração Executiva",
+            "ficha": "https://institutomix.com.br/administracao-executiva",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Secretariado Jurídico",
+            "ficha": "https://institutomix.com.br/secretariado-juridico",
+            "verificacao": "cartao_confirmado_ficha_dinamica"
+          },
+          {
+            "nome": "Gestão de Vendas e Liderança",
+            "ficha": "https://institutomix.com.br/gestao-de-vendas",
+            "verificacao": "ficha_com_titulo",
+            "nome_no_cartao": "Gestão de vendas"
+          },
+          {
+            "nome": "Porteiro Profissional",
+            "ficha": "https://institutomix.com.br/porteiro-profissional",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Negócio na Prática",
+            "ficha": "https://institutomix.com.br/negocio-na-pratica",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Gestão de pessoas e relações interpessoais",
+            "ficha": "https://institutomix.com.br/gestao-de-pessoas-e-relacoes-interpessoais",
+            "verificacao": "ficha_com_titulo"
+          }
+        ]
+      },
+      "construcao-civil": {
+        "pagina": "https://institutomix.com.br/escola-da-construcao-civil",
+        "titulos": [
+          {
+            "nome": "Mestre de Obras",
+            "ficha": "https://institutomix.com.br/mestre-de-obras",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Instalação e Manutenção de Ar Condicionado",
+            "ficha": "https://institutomix.com.br/instalacao-e-manutencao-de-ar-condicionado",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Eletricista e Instalador Predial",
+            "ficha": "https://institutomix.com.br/eletricista-instalador-predial",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Pintor",
+            "ficha": "https://institutomix.com.br/pintor-residencial-e-comercial",
+            "verificacao": "ficha_com_titulo",
+            "nome_no_cartao": "Pintor residencial e comercial"
+          },
+          {
+            "nome": "Montador de Móveis",
+            "ficha": "https://institutomix.com.br/montador-moveis",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Encanador",
+            "ficha": "https://institutomix.com.br/encanador",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "NR-06",
+            "ficha": "https://institutomix.com.br/nr06",
+            "verificacao": "cartao_confirmado_sem_leitura_da_ficha"
+          },
+          {
+            "nome": "NR-10",
+            "ficha": "https://institutomix.com.br/nr10",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "NR-35",
+            "ficha": "https://institutomix.com.br/nr35",
+            "verificacao": "cartao_confirmado_ficha_dinamica"
+          },
+          {
+            "nome": "Instalação de Pisos e Revestimentos",
+            "ficha": "https://institutomix.com.br/pisos",
+            "verificacao": "cartao_confirmado_sem_leitura_da_ficha"
+          },
+          {
+            "nome": "NR-20",
+            "ficha": "https://institutomix.com.br/nr-20",
+            "verificacao": "cartao_confirmado_ficha_dinamica"
+          },
+          {
+            "nome": "Eletricista industrial",
+            "ficha": "https://institutomix.com.br/eletricista-industrial",
+            "verificacao": "ficha_com_titulo"
+          }
+        ]
+      },
+      "gastronomia": {
+        "pagina": "https://institutomix.com.br/escola-da-gastronomia",
+        "titulos": [
+          {
+            "nome": "Confeitaria",
+            "ficha": "https://institutomix.com.br/confeitaria",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Culinária",
+            "ficha": "https://institutomix.com.br/culinaria",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Panificação",
+            "ficha": "https://institutomix.com.br/panificacao",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Salgadeiro",
+            "ficha": "https://institutomix.com.br/salgadeiro",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Chef Profissional",
+            "ficha": "https://institutomix.com.br/chef-profissional",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Chef Internacional",
+            "ficha": "https://institutomix.com.br/chef-internacional",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Barman e Bartender",
+            "ficha": "https://institutomix.com.br/barman-e-bartender",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Chef Vegano",
+            "ficha": "https://institutomix.com.br/chef-vegano",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Cozinha Funcional",
+            "ficha": "https://institutomix.com.br/cozinha-funcional",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Panificação e Confeitaria Vegana",
+            "ficha": "https://institutomix.com.br/panificacao-e-confeitaria-vegana",
+            "verificacao": "cartao_confirmado_ficha_dinamica"
+          },
+          {
+            "nome": "Cake Design",
+            "ficha": "https://institutomix.com.br/cake-design",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Chocolataria",
+            "ficha": "https://institutomix.com.br/chocolataria",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Comida de Boteco",
+            "ficha": "https://institutomix.com.br/comida-de-boteco",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Gestão de Food Trucks",
+            "ficha": "https://institutomix.com.br/gestao-de-food-trucks",
+            "verificacao": "ficha_com_titulo",
+            "nome_no_cartao": "Gestão de food truck"
+          },
+          {
+            "nome": "Pizzaiolo",
+            "ficha": "https://institutomix.com.br/pizzaiolo",
+            "verificacao": "ficha_com_titulo"
+          }
+        ]
+      },
+      "moda": {
+        "pagina": "https://institutomix.com.br/escola-da-moda",
+        "titulos": [
+          {
+            "nome": "Corte e Costura",
+            "ficha": "https://institutomix.com.br/corte-e-costura",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Modelagem",
+            "ficha": "https://institutomix.com.br/modelagem",
+            "verificacao": "ficha_com_titulo"
+          }
+        ]
+      },
+      "hotelaria-e-turismo": {
+        "pagina": "https://institutomix.com.br/escola-da-hotelaria-e-turismo",
+        "titulos": [
+          {
+            "nome": "Agente de viagens",
+            "ficha": "https://institutomix.com.br/agente-de-viagens",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Camareira",
+            "ficha": "https://institutomix.com.br/camareira",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Cerimonialista",
+            "ficha": "https://institutomix.com.br/cerimonialista",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Decoração de Eventos",
+            "ficha": "https://institutomix.com.br/decoracao-de-eventos",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Garçom e Maître",
+            "ficha": "https://institutomix.com.br/garcom-e-maitre",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Recepcionista de Hotel",
+            "ficha": "https://institutomix.com.br/recepcionista-de-hotel",
+            "verificacao": "ficha_com_titulo"
+          }
+        ]
+      },
+      "tecnologia": {
+        "pagina": "https://institutomix.com.br/escola-de-tecnologia",
+        "titulos": [
+          {
+            "nome": "Informática",
+            "ficha": "https://institutomix.com.br/informatica",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Montagem e Manutenção de Celular",
+            "ficha": "https://institutomix.com.br/montagem-e-manutencao-de-celular",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Design Gráfico",
+            "ficha": "https://institutomix.com.br/design-grafico",
+            "verificacao": "ficha_com_titulo",
+            "nome_no_cartao": "Designer gráfico"
+          },
+          {
+            "nome": "Gestão de Mídias Digitais",
+            "ficha": "https://institutomix.com.br/gestao-de-midias-digitais",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Fotografia",
+            "ficha": "https://institutomix.com.br/fotografia",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Desenvolvedor Websites e Designer Gráfico",
+            "ficha": "https://institutomix.com.br/desenvolvedor-website-e-designer-grafico",
+            "verificacao": "ficha_com_titulo",
+            "nome_no_cartao": "Desenvolvedor de websites e designer gráfico"
+          },
+          {
+            "nome": "AutoCad®",
+            "ficha": "https://institutomix.com.br/autocad",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "CFTV",
+            "ficha": "https://institutomix.com.br/cftv",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Excel® Avançado",
+            "ficha": "https://institutomix.com.br/excel-avancado",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Montagem e Manutenção de Computadores, Redes e Notebooks",
+            "ficha": "https://institutomix.com.br/montagem-e-manutencao-de-computadores",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Youtuber Básico",
+            "ficha": "https://institutomix.com.br/youtuber-basico",
+            "verificacao": "cartao_confirmado_ficha_dinamica"
+          },
+          {
+            "nome": "Youtuber Avançado",
+            "ficha": "https://institutomix.com.br/youtuber-avancado",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Instalador de Fibra Óptica",
+            "ficha": "https://institutomix.com.br/instalador-de-fibra-optica",
+            "verificacao": "ficha_com_titulo"
+          }
+        ]
+      },
+      "industria-e-mecanica": {
+        "pagina": "https://institutomix.com.br/escola-de-industria-e-mecanica",
+        "titulos": [
+          {
+            "nome": "Mecânica de Motos",
+            "ficha": "https://institutomix.com.br/mecanica-de-motos",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Mecânica Automotiva",
+            "ficha": "https://institutomix.com.br/mecanica-automotiva",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Elétrica Automotiva",
+            "ficha": "https://institutomix.com.br/eletrica-automotiva",
+            "verificacao": "ficha_com_titulo"
+          }
+        ]
+      },
+      "idiomas": {
+        "pagina": "https://institutomix.com.br/escola-de-idiomas",
+        "titulos": [
+          {
+            "nome": "Inglês (Básico ao Avançado)",
+            "ficha": "https://institutomix.com.br/ingles",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Português para Estrangeiros",
+            "ficha": "https://institutomix.com.br/portugues-para-estrangeiros",
+            "verificacao": "ficha_com_titulo"
+          },
+          {
+            "nome": "Libras",
+            "ficha": "https://institutomix.com.br/libras",
+            "verificacao": "ficha_com_titulo"
+          }
+        ]
+      }
+    }
+  },
+  "portfolio_franqueadora": {
+    "fonte": "https://franquiainstitutomix.com.br/",
+    "areas": {
+      "Beleza": [
+        "CABELEIREIRO PROFISSIONAL IM ACADEMY",
+        "ALONGAMENTO DE UNHAS",
+        "MANICURE E PEDICURE PROFISSIONAL",
+        "DEPILAÇÃO PROFISSIONAL",
+        "MAQUIAGEM PROFISSIONAL",
+        "MICROPIGMENTAÇÃO",
+        "BARBEARIA PROFISSIONAL AVANÇADA",
+        "BARBEIRO PROFISSIONAL",
+        "MICROBLADING",
+        "MICROPIGMENTAÇÃO LABIAL",
+        "DESIGN DE SOBRANCELHAS",
+        "LASH DESIGNER",
+        "EXTENSÃO DE CÍLIOS",
+        "PENTEADOS, TRANÇAS E MEGA HAIR",
+        "TATUADOR"
+      ],
+      "Gastronomia": [
+        "CULINÁRIA",
+        "CONFEITARIA",
+        "SALGADEIRO",
+        "CHEF PROFISSIONAL",
+        "CHEF INTERNACIONAL",
+        "CHEF VEGANO",
+        "COZINHA FUNCIONAL",
+        "CAKE DESIGN",
+        "CHOCOLATARIA",
+        "PANIFICAÇÃO E CONFEITARIA VEGANA",
+        "COMIDA DE BOTECO",
+        "GESTÃO DE FOOD TRUCKS",
+        "BARMAN E BARTENDER",
+        "PIZZAIOLO",
+        "PANIFICAÇÃO",
+        "CONFEITARIA JUVENIL"
+      ],
+      "Saúde": [
+        "UNIVERSIDADE DA VIDA",
+        "AUXILIAR DE LABORATÓRIO E ANÁLISES CLÍNICAS",
+        "AUXILIAR DE VETERINÁRIO E BANHO E TOSA",
+        "AUXILIAR DE VETERINÁRIO",
+        "CUIDADOR DE IDOSOS",
+        "MASSAGEM PROFISSIONAL AVANÇADA",
+        "BANHO E TOSA"
+      ],
+      "Tecnologia": [
+        "INFORMÁTICA",
+        "MONTAGEM E MANUTENÇÃO DE COMPUTADORES, REDES E NOTEBOOKS",
+        "DESENVOLVEDOR DE WEBSITES E DESIGNER GRÁFICO",
+        "AUTOCAD",
+        "EXCEL AVANÇADO",
+        "DESIGN GRÁFICO",
+        "CFTV",
+        "YOUTUBER BÁSICO",
+        "YOUTUBER AVANÇADO",
+        "GESTÃO DE MÍDIAS DIGITAIS",
+        "FOTOGRAFIA",
+        "MONTAGEM E MANUTENÇÃO DE CELULAR"
+      ],
+      "Administração": [
+        "SECRETARIADO JURÍDICO",
+        "GESTÃO DE PESSOAS E LIDERANÇA",
+        "ADMINISTRAÇÃO EXECUTIVA",
+        "PORTEIRO PROFISSIONAL",
+        "TÉCNICAS ADMINISTRATIVAS",
+        "GESTÃO DE VENDAS",
+        "LÍDER DO FUTURO",
+        "GESTÃO DE PESSOAS E RELAÇÕES INTERPESSOAIS",
+        "TECNOLOGIA EM VENDAS"
+      ],
+      "Construção Civil": [
+        "MESTRE DE OBRAS",
+        "NR 35",
+        "NR 10",
+        "NR 6",
+        "RECICLAGEM NR10",
+        "RECICLAGEM NR35",
+        "ELETRICISTA INDUSTRIAL",
+        "INSTALAÇÃO E MANUTENÇÃO DE AR-CONDICIONADO",
+        "ELETRICISTA - INSTALADOR PREDIAL"
+      ],
+      "Hotelaria e Turismo": [
+        "GARÇOM E MAÎTRE",
+        "DECORAÇÃO DE EVENTOS",
+        "AGENTE DE VIAGENS",
+        "RECEPCIONISTA DE HOTEL",
+        "CAMAREIRA",
+        "CERIMONIALISTA"
+      ],
+      "Indústria e Mecânica": [
+        "MECÂNICA AUTOMOTIVA",
+        "MECÂNICA DE MOTOS",
+        "ELÉTRICA AUTOMOTIVA",
+        "SOLDADOR"
+      ],
+      "Casa e Conforto": [
+        "PERSONAL ORGANIZER",
+        "EMPREGADA DOMÉSTICA"
+      ],
+      "Idiomas": [
+        "CHECK-IN",
+        "TAKEOFF",
+        "INFLIGHT",
+        "SKY",
+        "LIBRAS",
+        "PORTUGUÊS PARA ESTRANGEIROS"
+      ],
+      "Música e Arte": [
+        "VIOLÃO",
+        "DESENHO ARTÍSTICO"
+      ],
+      "Moda": [
+        "CORTE E COSTURA",
+        "MODELAGEM"
+      ]
+    }
+  }
+}
