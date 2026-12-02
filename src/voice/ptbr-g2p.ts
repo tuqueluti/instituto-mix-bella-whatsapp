@@ -1,8 +1,24 @@
 /**
- * Native Brazilian Portuguese (pt-BR) Text Normalizer & Grapheme-to-Phoneme (G2P)
- * calibrated directly for Kokoro-82M v1.0 IPA vocabulary (pf_dora / Bella style vectors).
- * Zero WASM dependencies, MIT-clean, works identically in Node.js and Browser Web Workers.
+ * Native Brazilian Portuguese (pt-BR) Text Normalizer, Connected-Speech Sandhi
+ * & Multi-Dialect Grapheme-to-Phoneme (G2P) Engine for Kokoro-82M v1.0.
+ *
+ * Incorporates regional phonological rules audited by Foca Detetive from:
+ * - TigreGotico/orthography2ipa & TigreGotico/tugaphone (Apache-2.0)
+ * - Atlas Linguístico do Brasil (ALiB), Projeto NURC & CORAA
+ * Zero WASM dependencies, runs identically in Node.js and Browser Web Workers.
  */
+
+import {
+  BRAZILIAN_ACCENT_SPECS,
+  type BellaAccentId,
+  type RegionalPhonologySpec,
+} from './brazilian-accents.js';
+
+export interface PtBrG2pOptions {
+  accentId?: BellaAccentId;
+  /** 0..100 regional rule & colloquial reduction intensity (default 70) */
+  intensity?: number;
+}
 
 const UNSTRESSED_FUNCTION_WORDS: Record<string, string> = {
   o: 'ʊ',
@@ -42,10 +58,10 @@ const UNSTRESSED_FUNCTION_WORDS: Record<string, string> = {
   para: 'pɐɾɐ',
   pra: 'pɾɐ',
   pro: 'pɾʊ',
-  mas: 'mɐs',
+  mas: 'mˈas',
 };
 
-// High-frequency & domain lexicon overrides (open/closed mid vowels ɛ/e, ɔ/o & brand terms)
+// Underlying pt-BR lexicon (open/closed mid vowels ɛ/e, ɔ/o & brand terms before regional allophony pass)
 const LEXICON_PTBR_IPA: Record<string, string> = {
   oi: 'ˈoj',
   olá: 'olˈa',
@@ -54,6 +70,7 @@ const LEXICON_PTBR_IPA: Record<string, string> = {
   é: 'ˈɛ',
   está: 'estˈa',
   esta: 'ˈestɐ',
+  estão: 'estˈɐ̃w̃',
   esse: 'ˈesɪ',
   essa: 'ˈɛsɐ',
   isso: 'ˈisʊ',
@@ -75,8 +92,18 @@ const LEXICON_PTBR_IPA: Record<string, string> = {
   criciuma: 'kɾisiˈumɐ',
   manaus: 'mɐnˈaws',
   veneza: 'venˈezɐ',
+  florianópolis: 'floɾiɐnˈɔpolis',
+  recife: 'hesˈifɪ',
+  salvador: 'sawvadˈoɾ',
+  fortaleza: 'foɾtalˈezɐ',
+  goiânia: 'ɡojˈɐ̃niɐ',
+  brasília: 'bɾazˈiliɐ',
+  cuiabá: 'kujabˈa',
+  curitiba: 'kuɾiʧˈibɐ',
   nova: 'nˈɔvɐ',
   novo: 'nˈovʊ',
+  novos: 'nˈɔvʊs',
+  novas: 'nˈɔvɐs',
   você: 'vosˈe',
   voce: 'vosˈe',
   vocês: 'vosˈes',
@@ -90,7 +117,10 @@ const LEXICON_PTBR_IPA: Record<string, string> = {
   escola: 'eskˈɔlɐ',
   escolas: 'eskˈɔlɐs',
   porta: 'pˈɔɾtɐ',
+  portas: 'pˈɔɾtɐs',
   noite: 'nˈojʧɪ',
+  tarde: 'tˈaɾʤɪ',
+  verde: 'vˈeɾʤɪ',
   hoje: 'ˈoʒɪ',
   todo: 'tˈodʊ',
   toda: 'tˈodɐ',
@@ -116,6 +146,7 @@ const LEXICON_PTBR_IPA: Record<string, string> = {
   cursos: 'kˈuɾsʊs',
   turma: 'tˈuɾmɐ',
   turmas: 'tˈuɾmɐs',
+  noturno: 'notˈuɾnʊ',
   bolo: 'bˈolʊ',
   bolos: 'bˈolʊs',
   doce: 'dˈosɪ',
@@ -131,10 +162,16 @@ const LEXICON_PTBR_IPA: Record<string, string> = {
   móveis: 'mˈɔvejs',
   ótica: 'ˈɔʧikɐ',
   óptica: 'ˈɔpʧikɐ',
+  ótimo: 'ˈɔʧimʊ',
+  ótima: 'ˈɔʧimɐ',
+  ótimos: 'ˈɔʧimʊs',
+  ótimas: 'ˈɔʧimɐs',
   própria: 'pɾˈɔpɾiɐ',
   próprio: 'pɾˈɔpɾiʊ',
   próxima: 'pɾˈɔsimɐ',
   próximo: 'pɾˈɔsimʊ',
+  opção: 'opsˈɐ̃w̃',
+  opções: 'opsˈõj̃s',
   exame: 'ezˈɐ̃mɪ',
   exemplo: 'ezˈẽplʊ',
   exemplos: 'ezˈẽplʊs',
@@ -147,6 +184,7 @@ const LEXICON_PTBR_IPA: Record<string, string> = {
   sete: 'sˈɛʧɪ',
   nove: 'nˈɔvɪ',
   dez: 'dˈɛs',
+  três: 'tɾˈes',
   zero: 'zˈɛɾʊ',
   cento: 'sˈẽtʊ',
   reais: 'heˈajs',
@@ -160,10 +198,17 @@ const LEXICON_PTBR_IPA: Record<string, string> = {
   certa: 'sˈɛɾtɐ',
   certo: 'sˈɛɾtʊ',
   festa: 'fˈɛstɐ',
+  festas: 'fˈɛstɐs',
+  desde: 'dˈesʤɪ',
+  mesmo: 'mˈesmʊ',
+  mesma: 'mˈesmɐ',
   meta: 'mˈɛtɐ',
   metas: 'mˈɛtɐs',
   regra: 'hˈɛɡɾɐ',
   regras: 'hˈɛɡɾɐs',
+  rápido: 'hˈapidʊ',
+  rápida: 'hˈapidɐ',
+  carro: 'kˈahʊ',
   peça: 'pˈɛsɐ',
   peças: 'pˈɛsɐs',
   média: 'mˈɛʤiɐ',
@@ -173,6 +218,9 @@ const LEXICON_PTBR_IPA: Record<string, string> = {
   técnicos: 'tˈɛknikʊs',
   elétrica: 'elˈɛtɾikɐ',
   estética: 'estˈɛʧikɐ',
+  pedido: 'peʤˈidʊ',
+  perigo: 'peɾˈiɡʊ',
+  seguro: 'seɡˈuɾʊ',
 };
 
 const UNITS_PT = [
@@ -241,7 +289,7 @@ export function numberToPortugueseWords(n: number): string {
 }
 
 export function normalizePortugueseForTts(raw: string): string {
-  let s = raw
+  const s = raw
     .replace(/\*\*/g, '')
     .replace(/\[DEMO\]\s*/gi, '')
     .replace(/https?:\/\/[^\s)]+/gi, 'no link oficial aqui na conversa')
@@ -308,15 +356,14 @@ function hasExplicitAccent(word: string): boolean {
 }
 
 /**
- * Converts a single lowercase Brazilian Portuguese word into Kokoro-compatible IPA.
+ * Base grapheme-to-phoneme conversion into canonical Brazilian Portuguese IPA.
  */
-export function wordToPtBrIpa(rawWord: string): string {
+function baseWordToPtBrIpa(rawWord: string): string {
   const w = rawWord.toLowerCase().trim();
   if (!w) return '';
   if (UNSTRESSED_FUNCTION_WORDS[w]) return UNSTRESSED_FUNCTION_WORDS[w]!;
   if (LEXICON_PTBR_IPA[w]) return LEXICON_PTBR_IPA[w]!;
 
-  // Step 1: Tokenize word into phonological segments, marking vowel nuclei so we can place primary stress ˈ accurately
   interface PhonemeToken {
     ipa: string;
     isVowel: boolean;
@@ -333,13 +380,11 @@ export function wordToPtBrIpa(rawWord: string): string {
     const next2 = w[i + 2];
     const prev = i > 0 ? w[i - 1] : undefined;
 
-    // Silent initial h
     if (ch === 'h' && i === 0) {
       i += 1;
       continue;
     }
 
-    // Consonant digraphs
     if (ch === 'n' && next === 'h') {
       tokens.push({ ipa: 'ɲ', isVowel: false, explicitStress: false });
       i += 2;
@@ -365,7 +410,11 @@ export function wordToPtBrIpa(rawWord: string): string {
       i += 2;
       continue;
     }
-    if (ch === 's' && (next === 'c' || next === 'ç') && (next2 === 'e' || next2 === 'i' || next2 === 'é' || next2 === 'ê' || next2 === 'í')) {
+    if (
+      ch === 's' &&
+      (next === 'c' || next === 'ç') &&
+      (next2 === 'e' || next2 === 'i' || next2 === 'é' || next2 === 'ê' || next2 === 'í')
+    ) {
       tokens.push({ ipa: 's', isVowel: false, explicitStress: false });
       i += 2;
       continue;
@@ -389,7 +438,6 @@ export function wordToPtBrIpa(rawWord: string): string {
       continue;
     }
 
-    // Nasal diphthongs ão, ãe, õe
     if (ch === 'ã' && next === 'o') {
       tokens.push({ ipa: 'ɐ̃w̃', isVowel: true, explicitStress: true });
       i += 2;
@@ -406,7 +454,6 @@ export function wordToPtBrIpa(rawWord: string): string {
       continue;
     }
 
-    // Word-final -em / -ens / -ém / -éns
     if ((ch === 'e' || ch === 'é' || ch === 'ê') && next === 'm' && i + 2 === len) {
       tokens.push({ ipa: 'ẽj̃', isVowel: true, explicitStress: ch !== 'e' });
       i += 2;
@@ -417,14 +464,12 @@ export function wordToPtBrIpa(rawWord: string): string {
       i += 3;
       continue;
     }
-    // Word-final unstressed -am in verbs (e.g. falam -> fˈalɐ̃w̃)
     if (ch === 'a' && next === 'm' && i + 2 === len && len > 3) {
       tokens.push({ ipa: 'ɐ̃w̃', isVowel: true, explicitStress: false });
       i += 2;
       continue;
     }
 
-    // Vowel + nasal coda (m/n before consonant or end of word)
     if (isVowel(ch) && (next === 'm' || next === 'n') && !isVowel(next2)) {
       const nasalMap: Record<string, [string, boolean]> = {
         a: ['ɐ̃', false],
@@ -449,7 +494,6 @@ export function wordToPtBrIpa(rawWord: string): string {
       continue;
     }
 
-    // Oral diphthongs (ai, ei, oi, ui, au, eu, iu, ou) when second char has no hiatus accent
     if (isVowel(ch) && (next === 'i' || next === 'u')) {
       const baseMap: Record<string, [string, boolean]> = {
         a: ['a', false],
@@ -473,11 +517,9 @@ export function wordToPtBrIpa(rawWord: string): string {
       }
     }
 
-    // Single vowels
     if (isVowel(ch)) {
       const isFinalUnstressed =
-        !hasExplicitAccent(ch) &&
-        (i === len - 1 || (i === len - 2 && w[len - 1] === 's'));
+        !hasExplicitAccent(ch) && (i === len - 1 || (i === len - 2 && w[len - 1] === 's'));
 
       const vMap: Record<string, [string, boolean]> = {
         a: [isFinalUnstressed ? 'ɐ' : 'a', false],
@@ -504,12 +546,13 @@ export function wordToPtBrIpa(rawWord: string): string {
       continue;
     }
 
-    // Consonants with Brazilian Portuguese positional allophony
     if (ch === 't') {
       const palatal =
         next === 'i' ||
         next === 'í' ||
-        (next === 'e' && (i + 1 === len - 1 || (i + 2 === len - 1 && w[len - 1] === 's')) && !hasExplicitAccent(next));
+        (next === 'e' &&
+          (i + 1 === len - 1 || (i + 2 === len - 1 && w[len - 1] === 's')) &&
+          !hasExplicitAccent(next));
       tokens.push({ ipa: palatal ? 'ʧ' : 't', isVowel: false, explicitStress: false });
       i += 1;
       continue;
@@ -518,7 +561,9 @@ export function wordToPtBrIpa(rawWord: string): string {
       const palatal =
         next === 'i' ||
         next === 'í' ||
-        (next === 'e' && (i + 1 === len - 1 || (i + 2 === len - 1 && w[len - 1] === 's')) && !hasExplicitAccent(next));
+        (next === 'e' &&
+          (i + 1 === len - 1 || (i + 2 === len - 1 && w[len - 1] === 's')) &&
+          !hasExplicitAccent(next));
       tokens.push({ ipa: palatal ? 'ʤ' : 'd', isVowel: false, explicitStress: false });
       i += 1;
       continue;
@@ -546,7 +591,6 @@ export function wordToPtBrIpa(rawWord: string): string {
       continue;
     }
     if (ch === 'l') {
-      // Syllable-final l vocalizes to [w] in Brazilian Portuguese!
       const codaL = !isVowel(next);
       tokens.push({ ipa: codaL ? 'w' : 'l', isVowel: false, explicitStress: false });
       i += 1;
@@ -594,7 +638,6 @@ export function wordToPtBrIpa(rawWord: string): string {
     i += 1;
   }
 
-  // Determine which vowel token receives primary stress ˈ
   const vowelIndices = tokens
     .map((t, idx) => (t.isVowel ? idx : -1))
     .filter((idx) => idx >= 0);
@@ -614,23 +657,250 @@ export function wordToPtBrIpa(rawWord: string): string {
   return tokens.map((t) => t.ipa).join('');
 }
 
+/**
+ * Pass 2: Applies Brazilian epenthesis and regional dialect allophony (Sul, Sudeste, Nordeste, Norte, Centro-Oeste).
+ */
+function applyRegionalWordAllophony(
+  baseIpa: string,
+  rawWord: string,
+  spec: RegionalPhonologySpec,
+  intensity: number,
+): string {
+  const w = rawWord.toLowerCase();
+  let ipa = baseIpa;
+
+  // Colloquial spoken reductions at high intensity (>= 75)
+  if (intensity >= 75) {
+    if (w === 'está') return 'tˈa';
+    if (w === 'estão') return 'tˈɐ̃w̃';
+    if (w === 'para') return 'pɾɐ';
+  }
+
+  const stressIdx = ipa.indexOf('ˈ');
+  const hasStress = stressIdx >= 0;
+
+  // 1. Word-initial unstressed esC- (escola, estudar, estar)
+  if (hasStress && stressIdx > 0 && /^es[ptkfscʃ]/.test(ipa)) {
+    if (spec.openPretonicMidVowels && intensity >= 30) {
+      ipa = `ɛ${ipa.slice(1)}`;
+    } else if (spec.raiseInitialEs && intensity >= 30) {
+      ipa = `i${ipa.slice(1)}`;
+    }
+  }
+
+  // 2. Northeastern pretonic open mid vowels [ɛ, ɔ] (Mota & Lopes 2018)
+  if (spec.openPretonicMidVowels && intensity >= 35 && hasStress && stressIdx > 0) {
+    const pre = ipa.slice(0, stressIdx);
+    const post = ipa.slice(stressIdx);
+    const openedPre = pre
+      // Open pretonic 'e' when NOT nasal 'ẽ' and NOT diphthong 'ej'
+      .replace(/e(?!\u0303|j)/g, 'ɛ')
+      // Open pretonic 'o' when NOT nasal 'õ' and NOT diphthong 'ow'/'oj'
+      .replace(/o(?!\u0303|w|j)/g, 'ɔ');
+    ipa = openedPre + post;
+  }
+
+  // 3. Mineiro pretonic vowel harmony /e/ -> [i] before stressed [ˈi / ˈu] (Viegas & Veado 1982)
+  if (spec.pretonicHarmonyE && intensity >= 35 && hasStress && stressIdx > 0) {
+    const pre = ipa.slice(0, stressIdx);
+    const post = ipa.slice(stressIdx);
+    if (/^ˈ[iu]/.test(post) || /^[^aeiouɛɔɐɪʊ]+ˈ[iu]/.test(post)) {
+      ipa = pre.replace(/e(?!\u0303|j)/g, 'i') + post;
+    }
+  }
+
+  // 4. Brazilian obstruent coda epenthesis (opção -> opisão, ritmo -> rítimo, técnico -> téquinico)
+  if (hasStress) {
+    const curStress = ipa.indexOf('ˈ');
+    const pre = ipa.slice(0, curStress);
+    const post = ipa.slice(curStress);
+    const epenthesizeCluster = (seg: string) =>
+      seg
+        .replace(/([pbkfɡ])([smnʒʃʧʤptkbdɡv])/g, '$1i$2')
+        .replace(/t([mnv])/g, spec.plainDentalTiDi && intensity >= 45 ? 'ti$1' : 'ʧi$1')
+        .replace(/d([mnvʒ])/g, spec.plainDentalTiDi && intensity >= 45 ? 'di$1' : 'ʤi$1');
+
+    const newPre = epenthesizeCluster(pre);
+    const newPost = spec.suppressPosttonicEpenthesis ? post : epenthesizeCluster(post);
+    ipa = newPre + newPost;
+  }
+
+  // 5. Plain dental stops [t, d] before [i / ɪ] (Recife, João Pessoa, Floripa — ALiB / Dias 2010)
+  if (spec.plainDentalTiDi && intensity >= 45) {
+    ipa = ipa
+      .replace(/ʧ(ˈ?[iɪ])/g, (_, v: string) => `t${v.replace('ɪ', 'i')}`)
+      .replace(/ʤ(ˈ?[iɪ])/g, (_, v: string) => `d${v.replace('ɪ', 'i')}`);
+  }
+
+  // 6. Gaúcho & Paranaense final unstressed mid -e [e] (Limeira 2013: noite -> ['nojte], tarde -> ['tarde])
+  if (spec.keepFinalMidE && intensity >= 40 && w.endsWith('e') && !hasExplicitAccent(w.slice(-1))) {
+    ipa = ipa
+      .replace(/ʧɪ$/, 'te')
+      .replace(/ʤɪ$/, 'de')
+      .replace(/ɪ$/, 'e');
+  }
+
+  // 7. Strong R & Intervocalic <rr>
+  if (w.startsWith('r') && ipa.startsWith('h') && spec.strongR !== 'h' && intensity >= 35) {
+    ipa = `${spec.strongR}${ipa.slice(1)}`;
+  }
+  if (w.includes('rr') && spec.intervocalicRR !== 'h' && intensity >= 35) {
+    ipa = ipa.replace(/h(ˈ?[aeiouɛɔɐɪʊ])/g, `${spec.intervocalicRR}$1`);
+  }
+
+  // 8. Syllable-internal coda /R/ (porta, curso, turma, aberto)
+  if (spec.codaR !== 'ɾ' && intensity >= 25) {
+    ipa = ipa.replace(/ɾ([pbtdʧʤkɡfvszʃʒmnlʎɲ])/g, `${spec.codaR}$1`);
+  }
+
+  // 9. Stressed final vowel yodization before /S/ (mas -> ['majs], três -> ['trejs] — Barbosa & Albano 2004)
+  if (spec.yodBeforeFinalS && intensity >= 50) {
+    ipa = ipa.replace(/(ˈ[aeɛoɔu])s$/g, '$1js');
+  }
+
+  // 10. Internal coda /S/ voicing, Ceará/Bahia aspiration, and Chiado [ʃ / ʒ]
+  if (spec.aspirateSBeforeDn && intensity >= 65) {
+    ipa = ipa.replace(/s([dʤn])/g, 'h$1');
+  }
+  const voicedSibilant = spec.codaS === 'ʃ' && intensity >= 30 ? 'ʒ' : 'z';
+  const voicelessSibilant = spec.codaS === 'ʃ' && intensity >= 30 ? 'ʃ' : 's';
+
+  // Internal coda s before voiced consonant (mesmo, desde)
+  ipa = ipa.replace(/s([bdʤɡvmnlʎɲ])/g, `${voicedSibilant}$1`);
+  // Internal coda s before voiceless consonant (festa, escola, instituto)
+  ipa = ipa.replace(/s([ptʧkf])/g, `${voicelessSibilant}$1`);
+
+  return ipa;
+}
+
+export function wordToPtBrIpa(rawWord: string, options?: PtBrG2pOptions): string {
+  const base = baseWordToPtBrIpa(rawWord);
+  if (!base) return '';
+  const accentId = options?.accentId ?? 'nacional';
+  const intensity = options?.intensity ?? 70;
+  const spec = BRAZILIAN_ACCENT_SPECS[accentId] ?? BRAZILIAN_ACCENT_SPECS.nacional;
+
+  let ipa = applyRegionalWordAllophony(base, rawWord, spec, intensity);
+
+  // Isolated word-final coda /S/ and /R/
+  if (spec.codaS === 'ʃ' && intensity >= 30 && ipa.endsWith('s')) {
+    ipa = `${ipa.slice(0, -1)}ʃ`;
+  }
+  if (ipa.endsWith('ɾ')) {
+    if (spec.dropFinalR && intensity >= 55 && rawWord.length >= 4) {
+      ipa = ipa.slice(0, -1);
+    } else if (spec.finalR !== 'ɾ' && intensity >= 30) {
+      ipa = `${ipa.slice(0, -1)}${spec.finalR}`;
+    }
+  }
+  return ipa;
+}
+
 const TOKEN_SPLIT_RE = /([a-zA-ZÀ-ÿ]+|[;:,.!?—…"«»“”()]+)/g;
 
-export function textToKokoroPtBrIpa(rawText: string): string {
+function startsWithIpaVowel(ipa: string): boolean {
+  const clean = ipa.replace(/^[ˈˌ]/, '');
+  return /^[aeiouɛɔɐɪʊ]/.test(clean);
+}
+
+function startsWithIpaVoicedConsonant(ipa: string): boolean {
+  const clean = ipa.replace(/^[ˈˌ]/, '');
+  return /^[bdʤɡvzʒmnlʎɲɾjw]/.test(clean);
+}
+
+/**
+ * Converts a full Portuguese sentence/utterance into Kokoro-82M IPA with:
+ * - Regional dialect allophony across all 5 macro-regions of Brazil
+ * - Connected-speech external sandhi across word boundaries (os amigos -> u zaˈmiɡus, fazer e -> fazˈeɾ i)
+ */
+export function textToKokoroPtBrIpa(rawText: string, options?: PtBrG2pOptions): string {
   const normalized = normalizePortugueseForTts(rawText);
-  const parts: string[] = [];
+  const accentId = options?.accentId ?? 'nacional';
+  const intensity = options?.intensity ?? 70;
+  const spec = BRAZILIAN_ACCENT_SPECS[accentId] ?? BRAZILIAN_ACCENT_SPECS.nacional;
+
+  interface WordSlot {
+    raw: string;
+    ipa: string;
+    punctAfter: string;
+  }
+
+  const slots: WordSlot[] = [];
   const matches = normalized.match(TOKEN_SPLIT_RE) ?? [];
 
   for (const tok of matches) {
     if (/^[;:,.!?—…"«»“”()]+$/.test(tok)) {
-      if (parts.length > 0) {
-        parts[parts.length - 1] += tok[0]!;
+      if (slots.length > 0) {
+        slots[slots.length - 1]!.punctAfter += tok[0]!;
       }
     } else {
-      const ipa = wordToPtBrIpa(tok);
-      if (ipa) parts.push(ipa);
+      const base = baseWordToPtBrIpa(tok);
+      if (base) {
+        const ipa = applyRegionalWordAllophony(base, tok, spec, intensity);
+        slots.push({ raw: tok, ipa, punctAfter: '' });
+      }
     }
   }
 
-  return parts.join(' ').trim();
+  // Pass 3: Sentence-level Cross-Word Sandhi & Prepausal Realization
+  const useChiado = spec.codaS === 'ʃ' && intensity >= 30;
+  for (let idx = 0; idx < slots.length; idx++) {
+    const cur = slots[idx]!;
+    const next = cur.punctAfter === '' ? slots[idx + 1] : undefined;
+
+    // External /S/ sandhi
+    if (cur.ipa.endsWith('s')) {
+      if (next && startsWithIpaVowel(next.ipa)) {
+        // Prevocalic liaison is ALWAYS voiced alveolar [z] across Brazil (os horários -> ʊz oɾˈaɾiʊs)
+        cur.ipa = `${cur.ipa.slice(0, -1)}z`;
+      } else if (next && startsWithIpaVoicedConsonant(next.ipa)) {
+        // Pre-voiced-consonant sandhi: [ʒ] in chiado regions, [z] in alveolar regions
+        cur.ipa = `${cur.ipa.slice(0, -1)}${useChiado ? 'ʒ' : 'z'}`;
+      } else if (useChiado) {
+        // Prepausal or before voiceless consonant
+        cur.ipa = `${cur.ipa.slice(0, -1)}ʃ`;
+      }
+    }
+
+    // External /R/ liaison vs regional apocope/allophony
+    if (cur.ipa.endsWith('ɾ')) {
+      if (next && startsWithIpaVowel(next.ipa)) {
+        // Keep alveolar tap [ɾ] liaison before a vowel (fazer e trabalhar -> fazˈeɾ i tɾabaʎˈa)
+        // cur.ipa stays ending in 'ɾ'
+      } else if (spec.dropFinalR && intensity >= 55 && cur.raw.length >= 4) {
+        cur.ipa = cur.ipa.slice(0, -1);
+      } else if (spec.finalR !== 'ɾ' && intensity >= 30) {
+        cur.ipa = `${cur.ipa.slice(0, -1)}${spec.finalR}`;
+      }
+    }
+  }
+
+  return slots.map((s) => `${s.ipa}${s.punctAfter}`).join(' ').trim();
+}
+
+/**
+ * Generates a live human-readable phonetic preview for the Regional Accent Adjuster UI.
+ */
+export function previewRegionalPhonetics(
+  sampleText: string,
+  options?: PtBrG2pOptions,
+): { ipa: string; wordPairs: Array<{ word: string; ipa: string }> } {
+  const normalized = normalizePortugueseForTts(sampleText);
+  const ipa = textToKokoroPtBrIpa(sampleText, options);
+  const words = (normalized.match(/[a-zA-ZÀ-ÿ]+/g) ?? []).slice(0, 18);
+  const seen = new Set<string>();
+  const wordPairs: Array<{ word: string; ipa: string }> = [];
+
+  for (const w of words) {
+    const low = w.toLowerCase();
+    if (low.length < 3 || seen.has(low)) continue;
+    seen.add(low);
+    wordPairs.push({
+      word: w,
+      ipa: wordToPtBrIpa(w, options),
+    });
+    if (wordPairs.length >= 7) break;
+  }
+
+  return { ipa, wordPairs };
 }

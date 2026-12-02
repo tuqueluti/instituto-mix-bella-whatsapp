@@ -845,7 +845,7 @@ export function createApiApp(
     res.json({ ok: true });
   });
 
-  // --- SÍNTESE NEURAL LOCAL DA BELLA (KOKORO-82M PT-BR · ZERO API KEY) ---
+  // --- SÍNTESE NEURAL LOCAL DA BELLA (KOKORO-82M PT-BR + SOTAQUES REGIONAIS · ZERO API KEY) ---
   app.post('/api/voice/tts', async (req, res) => {
     try {
       const text = String(req.body?.text ?? '').trim();
@@ -853,7 +853,13 @@ export function createApiApp(
         res.status(400).json({ error: 'Texto vazio para síntese de voz.' });
         return;
       }
-      const wavBuffer = await synthesizeBellaNeuralWav(text);
+      const wavBuffer = await synthesizeBellaNeuralWav(text, {
+        accentId: req.body?.accentId,
+        intensity: req.body?.intensity,
+        warmth: req.body?.warmth,
+        expressiveness: req.body?.expressiveness,
+        speed: req.body?.speed,
+      });
       res.setHeader('Content-Type', 'audio/wav');
       res.setHeader('Cache-Control', 'public, max-age=3600');
       res.status(200).send(wavBuffer);

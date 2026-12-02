@@ -2,81 +2,361 @@
   "3c6bae3f54917a": {
     "file": "audio/bella/audition_sample.mp3",
     "slug": "audition_sample",
+    "accentId": "nacional",
+    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix em Criciúma e Nova Venez"
+  },
+  "nacional::3c6bae3f54917a": {
+    "file": "audio/bella/audition_sample.mp3",
+    "slug": "audition_sample",
+    "accentId": "nacional",
     "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix em Criciúma e Nova Venez"
   },
   "8b2c54152d5d04": {
     "file": "audio/bella/call_inbound_greeting.mp3",
     "slug": "call_inbound_greeting",
+    "accentId": "nacional",
+    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?"
+  },
+  "nacional::8b2c54152d5d04": {
+    "file": "audio/bella/call_inbound_greeting.mp3",
+    "slug": "call_inbound_greeting",
+    "accentId": "nacional",
     "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?"
   },
   "917fc688c18fe7": {
     "file": "audio/bella/call_outbound_confeitaria.mp3",
     "slug": "call_outbound_confeitaria",
+    "accentId": "nacional",
+    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Você pediu um retorno s"
+  },
+  "nacional::917fc688c18fe7": {
+    "file": "audio/bella/call_outbound_confeitaria.mp3",
+    "slug": "call_outbound_confeitaria",
+    "accentId": "nacional",
     "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Você pediu um retorno s"
   },
   "a8d2d193b42788": {
     "file": "audio/bella/preset_confeitaria_first.mp3",
     "slug": "preset_confeitaria_first",
+    "accentId": "nacional",
+    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. No curso de Confeitaria"
+  },
+  "nacional::a8d2d193b42788": {
+    "file": "audio/bella/preset_confeitaria_first.mp3",
+    "slug": "preset_confeitaria_first",
+    "accentId": "nacional",
     "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. No curso de Confeitaria"
   },
   "382a8c42d7a765": {
     "file": "audio/bella/preset_confeitaria_mid.mp3",
     "slug": "preset_confeitaria_mid",
+    "accentId": "nacional",
+    "normPreview": "No curso de Confeitaria, você vê conteúdos como preparo de recheios, caldas e co"
+  },
+  "nacional::382a8c42d7a765": {
+    "file": "audio/bella/preset_confeitaria_mid.mp3",
+    "slug": "preset_confeitaria_mid",
+    "accentId": "nacional",
     "normPreview": "No curso de Confeitaria, você vê conteúdos como preparo de recheios, caldas e co"
   },
   "459395684d0fb9": {
     "file": "audio/bella/preset_compare_panificacao_criciuma.mp3",
     "slug": "preset_compare_panificacao_criciuma",
+    "accentId": "nacional",
+    "normPreview": "Boa escolha para comparar! Enquanto Confeitaria foca em preparo de recheios, cal"
+  },
+  "nacional::459395684d0fb9": {
+    "file": "audio/bella/preset_compare_panificacao_criciuma.mp3",
+    "slug": "preset_compare_panificacao_criciuma",
+    "accentId": "nacional",
     "normPreview": "Boa escolha para comparar! Enquanto Confeitaria foca em preparo de recheios, cal"
   },
   "07f6566cb41e21": {
     "file": "audio/bella/preset_valores_instituto_first.mp3",
     "slug": "preset_valores_instituto_first",
+    "accentId": "nacional",
+    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Os seis valores oficiai"
+  },
+  "nacional::07f6566cb41e21": {
+    "file": "audio/bella/preset_valores_instituto_first.mp3",
+    "slug": "preset_valores_instituto_first",
+    "accentId": "nacional",
     "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Os seis valores oficiai"
   },
   "08175a3778b8b5": {
     "file": "audio/bella/preset_valores_instituto_mid.mp3",
     "slug": "preset_valores_instituto_mid",
+    "accentId": "nacional",
+    "normPreview": "Os seis valores oficiais do Instituto Mix são: Qualidade, Confiança, Comprometim"
+  },
+  "nacional::08175a3778b8b5": {
+    "file": "audio/bella/preset_valores_instituto_mid.mp3",
+    "slug": "preset_valores_instituto_mid",
+    "accentId": "nacional",
     "normPreview": "Os seis valores oficiais do Instituto Mix são: Qualidade, Confiança, Comprometim"
   },
   "9370ee7cebfc28": {
     "file": "audio/bella/preset_qual_valor_sem_curso.mp3",
     "slug": "preset_qual_valor_sem_curso",
+    "accentId": "nacional",
+    "normPreview": "Os valores, turnos e datas de início variam conforme o curso e a unidade. Qual c"
+  },
+  "nacional::9370ee7cebfc28": {
+    "file": "audio/bella/preset_qual_valor_sem_curso.mp3",
+    "slug": "preset_qual_valor_sem_curso",
+    "accentId": "nacional",
     "normPreview": "Os valores, turnos e datas de início variam conforme o curso e a unidade. Qual c"
   },
   "beedaf49e32ea5": {
     "file": "audio/bella/preset_sql_banco_dados_mid.mp3",
     "slug": "preset_sql_banco_dados_mid",
+    "accentId": "nacional",
+    "normPreview": "No curso de Banco de Dados na graduação do Centro Universitário í êmi, você vê c"
+  },
+  "nacional::beedaf49e32ea5": {
+    "file": "audio/bella/preset_sql_banco_dados_mid.mp3",
+    "slug": "preset_sql_banco_dados_mid",
+    "accentId": "nacional",
     "normPreview": "No curso de Banco de Dados na graduação do Centro Universitário í êmi, você vê c"
   },
   "69afd9a7f55c6f": {
     "file": "audio/bella/preset_bargein_confeitaria_noite.mp3",
     "slug": "preset_bargein_confeitaria_noite",
+    "accentId": "nacional",
+    "normPreview": "Para o turno da noite, a Instituto Mix Criciúma , Centro ainda não tem grade loc"
+  },
+  "nacional::69afd9a7f55c6f": {
+    "file": "audio/bella/preset_bargein_confeitaria_noite.mp3",
+    "slug": "preset_bargein_confeitaria_noite",
+    "accentId": "nacional",
     "normPreview": "Para o turno da noite, a Instituto Mix Criciúma , Centro ainda não tem grade loc"
   },
   "ccf05fb7803c7b": {
     "file": "audio/bella/preset_bargein_panificacao_noite.mp3",
     "slug": "preset_bargein_panificacao_noite",
+    "accentId": "nacional",
+    "normPreview": "Na Instituto Mix Criciúma , Centro (Rua Coronel Pedro Benedet, duzentos e dez, C"
+  },
+  "nacional::ccf05fb7803c7b": {
+    "file": "audio/bella/preset_bargein_panificacao_noite.mp3",
+    "slug": "preset_bargein_panificacao_noite",
+    "accentId": "nacional",
     "normPreview": "Na Instituto Mix Criciúma , Centro (Rua Coronel Pedro Benedet, duzentos e dez, C"
   },
   "38fb0c15f12579": {
     "file": "audio/bella/preset_quero_pessoa_chat.mp3",
     "slug": "preset_quero_pessoa_chat",
+    "accentId": "nacional",
+    "normPreview": "Já passei seu atendimento para a equipe da unidade com o resumo do que você prec"
+  },
+  "nacional::38fb0c15f12579": {
+    "file": "audio/bella/preset_quero_pessoa_chat.mp3",
+    "slug": "preset_quero_pessoa_chat",
+    "accentId": "nacional",
     "normPreview": "Já passei seu atendimento para a equipe da unidade com o resumo do que você prec"
   },
   "c403803c4f83d5": {
     "file": "audio/bella/preset_quero_pessoa_voz.mp3",
     "slug": "preset_quero_pessoa_voz",
+    "accentId": "nacional",
+    "normPreview": "Já encaminhei seu atendimento com o resumo completo para a equipe da unidade. Co"
+  },
+  "nacional::c403803c4f83d5": {
+    "file": "audio/bella/preset_quero_pessoa_voz.mp3",
+    "slug": "preset_quero_pessoa_voz",
+    "accentId": "nacional",
     "normPreview": "Já encaminhei seu atendimento com o resumo completo para a equipe da unidade. Co"
   },
   "c0e6805734a083": {
     "file": "audio/bella/preset_nao_me_ligue.mp3",
     "slug": "preset_nao_me_ligue",
+    "accentId": "nacional",
+    "normPreview": "Pronto, já registrei sua preferência para não fazermos ligações para este número"
+  },
+  "nacional::c0e6805734a083": {
+    "file": "audio/bella/preset_nao_me_ligue.mp3",
+    "slug": "preset_nao_me_ligue",
+    "accentId": "nacional",
     "normPreview": "Pronto, já registrei sua preferência para não fazermos ligações para este número"
   },
   "7a207c65d7bf68": {
     "file": "audio/bella/call_agora_nao.mp3",
     "slug": "call_agora_nao",
+    "accentId": "nacional",
     "normPreview": "Sem problema, obrigada por atender. Vou encerrar a ligação agora para não atrapa"
+  },
+  "nacional::7a207c65d7bf68": {
+    "file": "audio/bella/call_agora_nao.mp3",
+    "slug": "call_agora_nao",
+    "accentId": "nacional",
+    "normPreview": "Sem problema, obrigada por atender. Vou encerrar a ligação agora para não atrapa"
+  },
+  "nacional::cbd29306470ad2": {
+    "file": "audio/bella/showcase_nacional.mp3",
+    "slug": "showcase_nacional",
+    "accentId": "nacional",
+    "normPreview": "Oi! Aqui é a Bella, da escola do Instituto Mix. As portas das turmas da noite es"
+  },
+  "sul_litoral::eb242d400e51f4": {
+    "file": "audio/bella/showcase_sul_litoral.mp3",
+    "slug": "showcase_sul_litoral",
+    "accentId": "sul_litoral",
+    "normPreview": "Oi! Aqui é a Bella, da escola do Instituto Mix em Santa Catarina. As portas das "
+  },
+  "sul_litoral::8b2c54152d5d04": {
+    "file": "audio/bella/greeting_sul_litoral.mp3",
+    "slug": "greeting_sul_litoral",
+    "accentId": "sul_litoral",
+    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?"
+  },
+  "sul_litoral::382a8c42d7a765": {
+    "file": "audio/bella/confeitaria_sul_litoral.mp3",
+    "slug": "confeitaria_sul_litoral",
+    "accentId": "sul_litoral",
+    "normPreview": "No curso de Confeitaria, você vê conteúdos como preparo de recheios, caldas e co"
+  },
+  "sul_gaucho::6e4695935e66bd": {
+    "file": "audio/bella/showcase_sul_gaucho.mp3",
+    "slug": "showcase_sul_gaucho",
+    "accentId": "sul_gaucho",
+    "normPreview": "Oi! Aqui é a Bella, da escola do Instituto Mix no Sul. As portas das turmas da n"
+  },
+  "sul_gaucho::8b2c54152d5d04": {
+    "file": "audio/bella/greeting_sul_gaucho.mp3",
+    "slug": "greeting_sul_gaucho",
+    "accentId": "sul_gaucho",
+    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?"
+  },
+  "sul_gaucho::382a8c42d7a765": {
+    "file": "audio/bella/confeitaria_sul_gaucho.mp3",
+    "slug": "confeitaria_sul_gaucho",
+    "accentId": "sul_gaucho",
+    "normPreview": "No curso de Confeitaria, você vê conteúdos como preparo de recheios, caldas e co"
+  },
+  "sudeste_sp::aa033a266b33bf": {
+    "file": "audio/bella/showcase_sudeste_sp.mp3",
+    "slug": "showcase_sudeste_sp",
+    "accentId": "sudeste_sp",
+    "normPreview": "Oi! Aqui é a Bella, da escola do Instituto Mix em São Paulo. As portas das turma"
+  },
+  "sudeste_sp::8b2c54152d5d04": {
+    "file": "audio/bella/greeting_sudeste_sp.mp3",
+    "slug": "greeting_sudeste_sp",
+    "accentId": "sudeste_sp",
+    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?"
+  },
+  "sudeste_sp::382a8c42d7a765": {
+    "file": "audio/bella/confeitaria_sudeste_sp.mp3",
+    "slug": "confeitaria_sudeste_sp",
+    "accentId": "sudeste_sp",
+    "normPreview": "No curso de Confeitaria, você vê conteúdos como preparo de recheios, caldas e co"
+  },
+  "sudeste_rj::a90395feb45812": {
+    "file": "audio/bella/showcase_sudeste_rj.mp3",
+    "slug": "showcase_sudeste_rj",
+    "accentId": "sudeste_rj",
+    "normPreview": "Oi! Aqui é a Bella, da escola do Instituto Mix no Rio. As portas das turmas da n"
+  },
+  "sudeste_rj::8b2c54152d5d04": {
+    "file": "audio/bella/greeting_sudeste_rj.mp3",
+    "slug": "greeting_sudeste_rj",
+    "accentId": "sudeste_rj",
+    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?"
+  },
+  "sudeste_rj::382a8c42d7a765": {
+    "file": "audio/bella/confeitaria_sudeste_rj.mp3",
+    "slug": "confeitaria_sudeste_rj",
+    "accentId": "sudeste_rj",
+    "normPreview": "No curso de Confeitaria, você vê conteúdos como preparo de recheios, caldas e co"
+  },
+  "sudeste_mg::44bdf94a0b192c": {
+    "file": "audio/bella/showcase_sudeste_mg.mp3",
+    "slug": "showcase_sudeste_mg",
+    "accentId": "sudeste_mg",
+    "normPreview": "Oi! Aqui é a Bella, da escola do Instituto Mix em Minas. As portas das turmas da"
+  },
+  "sudeste_mg::8b2c54152d5d04": {
+    "file": "audio/bella/greeting_sudeste_mg.mp3",
+    "slug": "greeting_sudeste_mg",
+    "accentId": "sudeste_mg",
+    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?"
+  },
+  "sudeste_mg::382a8c42d7a765": {
+    "file": "audio/bella/confeitaria_sudeste_mg.mp3",
+    "slug": "confeitaria_sudeste_mg",
+    "accentId": "sudeste_mg",
+    "normPreview": "No curso de Confeitaria, você vê conteúdos como preparo de recheios, caldas e co"
+  },
+  "nordeste_recife::9fc16f96611a69": {
+    "file": "audio/bella/showcase_nordeste_recife.mp3",
+    "slug": "showcase_nordeste_recife",
+    "accentId": "nordeste_recife",
+    "normPreview": "Oi! Aqui é a Bella, da escola do Instituto Mix no Nordeste. As portas das turmas"
+  },
+  "nordeste_recife::8b2c54152d5d04": {
+    "file": "audio/bella/greeting_nordeste_recife.mp3",
+    "slug": "greeting_nordeste_recife",
+    "accentId": "nordeste_recife",
+    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?"
+  },
+  "nordeste_recife::382a8c42d7a765": {
+    "file": "audio/bella/confeitaria_nordeste_recife.mp3",
+    "slug": "confeitaria_nordeste_recife",
+    "accentId": "nordeste_recife",
+    "normPreview": "No curso de Confeitaria, você vê conteúdos como preparo de recheios, caldas e co"
+  },
+  "nordeste_bahia::70c6038c40914b": {
+    "file": "audio/bella/showcase_nordeste_bahia.mp3",
+    "slug": "showcase_nordeste_bahia",
+    "accentId": "nordeste_bahia",
+    "normPreview": "Oi! Aqui é a Bella, da escola do Instituto Mix na Bahia e no Ceará. As portas da"
+  },
+  "nordeste_bahia::8b2c54152d5d04": {
+    "file": "audio/bella/greeting_nordeste_bahia.mp3",
+    "slug": "greeting_nordeste_bahia",
+    "accentId": "nordeste_bahia",
+    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?"
+  },
+  "nordeste_bahia::382a8c42d7a765": {
+    "file": "audio/bella/confeitaria_nordeste_bahia.mp3",
+    "slug": "confeitaria_nordeste_bahia",
+    "accentId": "nordeste_bahia",
+    "normPreview": "No curso de Confeitaria, você vê conteúdos como preparo de recheios, caldas e co"
+  },
+  "norte_manaus::b8b1200152c166": {
+    "file": "audio/bella/showcase_norte_manaus.mp3",
+    "slug": "showcase_norte_manaus",
+    "accentId": "norte_manaus",
+    "normPreview": "Oi! Aqui é a Bella, da escola do Instituto Mix em Manaus. As portas das turmas d"
+  },
+  "norte_manaus::8b2c54152d5d04": {
+    "file": "audio/bella/greeting_norte_manaus.mp3",
+    "slug": "greeting_norte_manaus",
+    "accentId": "norte_manaus",
+    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?"
+  },
+  "norte_manaus::382a8c42d7a765": {
+    "file": "audio/bella/confeitaria_norte_manaus.mp3",
+    "slug": "confeitaria_norte_manaus",
+    "accentId": "norte_manaus",
+    "normPreview": "No curso de Confeitaria, você vê conteúdos como preparo de recheios, caldas e co"
+  },
+  "centro_oeste::2413e120613f65": {
+    "file": "audio/bella/showcase_centro_oeste.mp3",
+    "slug": "showcase_centro_oeste",
+    "accentId": "centro_oeste",
+    "normPreview": "Oi! Aqui é a Bella, da escola do Instituto Mix no Centro-Oeste. As portas das tu"
+  },
+  "centro_oeste::8b2c54152d5d04": {
+    "file": "audio/bella/greeting_centro_oeste.mp3",
+    "slug": "greeting_centro_oeste",
+    "accentId": "centro_oeste",
+    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?"
+  },
+  "centro_oeste::382a8c42d7a765": {
+    "file": "audio/bella/confeitaria_centro_oeste.mp3",
+    "slug": "confeitaria_centro_oeste",
+    "accentId": "centro_oeste",
+    "normPreview": "No curso de Confeitaria, você vê conteúdos como preparo de recheios, caldas e co"
   }
 }

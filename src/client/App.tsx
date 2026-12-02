@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from './api.js';
 import { WhatsAppSimulator } from './WhatsAppSimulator.js';
-import { speakBellaNeural, stopBellaAudio } from './bella-voice-player.js';
+import { BellaAccentStudio } from './BellaAccentStudio.js';
 
 type ActiveTab = 'inbox' | 'callbacks' | 'catalog' | 'integrations' | 'metrics';
 
@@ -203,12 +203,6 @@ export const App: React.FC = () => {
     else if (activeTab === 'callbacks') loadCallbacks();
     else if (activeTab === 'metrics') loadMetrics();
     else if (activeTab === 'integrations') loadDiagnostics();
-  };
-
-  const playBellaSample = (rawText: string) => {
-    speakBellaNeural(rawText).catch((e) =>
-      notify('err', e instanceof Error ? e.message : 'Erro ao reproduzir voz neural da Bella.'),
-    );
   };
 
   return (
@@ -1325,62 +1319,10 @@ export const App: React.FC = () => {
                 </table>
               </div>
 
-              {/* Bella Voice Audition & Evaluation */}
-              <div className="card">
-                <h2 style={{ margin: '0 0 6px 0', fontSize: 15 }}>
-                  Motor Neural Próprio da Bella (Kokoro-82M pt-BR · 100% Sem Chave de API)
-                </h2>
-                <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginBottom: 10 }}>
-                  Timbre exclusivo <span className="mono">bella_signature.bin</span> (76% <span className="mono">pf_dora</span> + 24% <span className="mono">af_heart</span>, Apache-2.0) com transcritor fonético nativo <span className="mono">pt-BR</span>, masterização <span className="mono">-16 LUFS</span> e auditoria Earshot (<span className="mono">p_real 0.92</span>, pico <span className="mono">0.97</span>, <span className="mono">z +4.12</span>).
-                </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() =>
-                      playBellaSample(
-                        'Oi, aqui é a Bella, assistente virtual do Instituto Mix em Criciúma e Nova Veneza. Posso consultar Tecmix, EJA, NR-10 ou Confeitaria por R$ 289,90.',
-                      )
-                    }
-                  >
-                    <Volume2 size={14} /> Ouvir Voz Neural da Bella (pt-BR)
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => stopBellaAudio()}
-                  >
-                    Parar Áudio
-                  </button>
-                </div>
-
-                <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-                  {((diagData.blindVoiceSummary as Array<Record<string, unknown>>) ?? []).map((s) => (
-                    <div
-                      key={String(s.voiceId)}
-                      className="tabular"
-                      style={{
-                        border: '1px solid var(--border-subtle)',
-                        borderRadius: 8,
-                        padding: '10px 14px',
-                        minWidth: 250,
-                      }}
-                    >
-                      <strong>{String(s.voiceId)}</strong>
-                      <div style={{ fontSize: 12.5, marginTop: 4 }}>
-                        Amostra: {String(s.evaluationsCount)} avaliações [DEMO bancada] · Mediana Compreensão:{' '}
-                        <strong>{String(s.comprehensionMedian)}/5</strong> · Mediana Naturalidade:{' '}
-                        <strong>{String(s.naturalnessMedian)}/5</strong>
-                      </div>
-                      <div style={{ marginTop: 4 }}>
-                        <span className={`badge ${s.meetsPilotTarget4Plus ? 'badge-ok' : 'badge-warn'}`}>
-                          {s.meetsPilotTarget4Plus ? 'Critério inicial >= 4 atingido' : 'Abaixo de 4'}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              {/* Bella Regional Accent Studio & Neural Voice Engine */}
+              <BellaAccentStudio
+                blindVoiceSummary={(diagData.blindVoiceSummary as Array<Record<string, unknown>>) ?? []}
+              />
             </div>
           )}
 
@@ -1517,6 +1459,7 @@ export const App: React.FC = () => {
             operatorToken={operatorToken}
             units={units}
             onActivity={handleSimulatorActivity}
+            onOpenAccentStudio={() => setActiveTab('integrations')}
           />
         )}
       </div>

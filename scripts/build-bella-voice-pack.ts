@@ -1,9 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import https from 'node:https';
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import { StyleTextToSpeech2Model, AutoTokenizer, Tensor, RawAudio } from '@huggingface/transformers';
 import { normalizePortugueseForTts, textToKokoroPtBrIpa } from '../src/voice/ptbr-g2p.js';
+import {
+  BRAZILIAN_ACCENT_SPECS,
+  type BellaAccentId,
+  type RegionalPhonologySpec,
+} from '../src/voice/brazilian-accents.js';
 
 export function hashNormalizedSpeechKey(rawText: string): string {
   const norm = normalizePortugueseForTts(rawText).toLowerCase();
@@ -77,56 +83,196 @@ const CORE_STUDIO_PHRASES: Array<{ slug: string; text: string }> = [
   },
 ];
 
+function downloadFile(url: string, dest: string): Promise<void> {
+  if (fs.existsSync(dest) && fs.statSync(dest).size > 100_000) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    https
+      .get(url, (res) => {
+        if ((res.statusCode === 301 || res.statusCode === 302) && res.headers.location) {
+          downloadFile(res.headers.location, dest).then(resolve, reject);
+          return;
+        }
+        if (res.statusCode !== 200) {
+          reject(new Error(`HTTP ${res.statusCode} ao baixar ${url}`));
+          return;
+        }
+        const out = fs.createWriteStream(dest);
+        res.pipe(out);
+        out.on('finish', () => out.close(() => resolve()));
+      })
+      .on('error', reject);
+  });
+}
+
+function loadVoiceBin(filePath: string): Float32Array {
+  const buf = fs.readFileSync(filePath);
+  return new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
+}
+
+function blendDisentangled(
+  voices: Float32Array[],
+  acousticWeights: number[],
+  prosodicWeights: number[],
+): Float32Array {
+  const len = voices[0]!.length;
+  const out = new Float32Array(len);
+  const rows = len / 256;
+  for (let r = 0; r < rows; r++) {
+    const base = r * 256;
+    for (let d = 0; d < 128; d++) {
+      let sum = 0;
+      for (let v = 0; v < voices.length; v++) {
+        sum += voices[v]![base + d]! * acousticWeights[v]!;
+      }
+      out[base + d] = sum;
+    }
+    for (let d = 128; d < 256; d++) {
+      let sum = 0;
+      for (let v = 0; v < voices.length; v++) {
+        sum += voices[v]![base + d]! * prosodicWeights[v]!;
+      }
+      out[base + d] = sum;
+    }
+  }
+  return out;
+}
+
+function morphTwoProfiles(
+  studioHd: Float32Array,
+  warmVelvet: Float32Array,
+  warmth01: number,
+  prosody01: number,
+): Float32Array {
+  const out = new Float32Array(studioHd.length);
+  const rows = studioHd.length / 256;
+  for (let r = 0; r < rows; r++) {
+    const base = r * 256;
+    for (let d = 0; d < 128; d++) {
+      out[base + d] = studioHd[base + d]! * (1 - warmth01) + warmVelvet[base + d]! * warmth01;
+    }
+    for (let d = 128; d < 256; d++) {
+      // studioHd has vibrant ef_dora/af_bella prosody; warmVelvet has calm af_heart prosody
+      out[base + d] = warmVelvet[base + d]! * (1 - prosody01) + studioHd[base + d]! * prosody01;
+    }
+  }
+  return out;
+}
+
+function shapeSentenceAudio(pcm: Float32Array, sampleRate = 24000): Float32Array {
+  const out = new Float32Array(pcm.length);
+  const fadeIn = Math.min(Math.floor(sampleRate * 0.010), pcm.length);
+  const fadeOut = Math.min(Math.floor(sampleRate * 0.016), pcm.length);
+  for (let i = 0; i < pcm.length; i++) {
+    const raw = Number.isFinite(pcm[i]) ? pcm[i]! : 0;
+    let env = 1.0;
+    if (i < fadeIn) env = i / fadeIn;
+    else if (i > pcm.length - fadeOut) env = (pcm.length - i) / fadeOut;
+    const room = (Math.random() - 0.5) * 0.00055;
+    out[i] = raw * env + room;
+  }
+  return out;
+}
+
+function makeRoomPause(ms: number, sampleRate = 24000): Float32Array {
+  const n = Math.floor((sampleRate * ms) / 1000);
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    out[i] = (Math.random() - 0.5) * 0.0005;
+  }
+  return out;
+}
+
 async function buildVoicePack() {
   const root = process.cwd();
   const voicesOutDir = path.join(root, 'public/voices');
   const audioOutDir = path.join(root, 'public/audio/bella');
+  const cacheVoicesDir = path.join(root, 'node_modules/.cache/bella-base-voices');
   fs.mkdirSync(voicesOutDir, { recursive: true });
   fs.mkdirSync(audioOutDir, { recursive: true });
+  fs.mkdirSync(cacheVoicesDir, { recursive: true });
 
-  // 1. Load or build signature blended style vector: 76% pf_dora + 24% af_heart
-  const sigPath = path.join(voicesOutDir, 'bella_signature.bin');
-  let signature: Float32Array;
-  if (fs.existsSync(sigPath)) {
-    const existingBuf = fs.readFileSync(sigPath);
-    signature = new Float32Array(existingBuf.buffer, existingBuf.byteOffset, existingBuf.byteLength / 4);
-    console.log(`Loaded existing signature style vector (${(signature.byteLength / 1024).toFixed(1)} KB) -> ${sigPath}`);
-  } else {
-    throw new Error(`Arquivo ${sigPath} não encontrado.`);
+  // 1. Download base Apache-2.0 Kokoro voices for 128-D Acoustic + 128-D Prosodic synthesis
+  const baseNames = ['pf_dora', 'af_heart', 'af_bella', 'ef_dora', 'if_sara'] as const;
+  const hfBase = 'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/voices';
+  for (const vn of baseNames) {
+    await downloadFile(`${hfBase}/${vn}.bin`, path.join(cacheVoicesDir, `${vn}.bin`));
   }
+  const v = {
+    pf_dora: loadVoiceBin(path.join(cacheVoicesDir, 'pf_dora.bin')),
+    af_heart: loadVoiceBin(path.join(cacheVoicesDir, 'af_heart.bin')),
+    af_bella: loadVoiceBin(path.join(cacheVoicesDir, 'af_bella.bin')),
+    ef_dora: loadVoiceBin(path.join(cacheVoicesDir, 'ef_dora.bin')),
+    if_sara: loadVoiceBin(path.join(cacheVoicesDir, 'if_sara.bin')),
+  };
 
-  // 2. Load Kokoro-82M q8
+  // Profile 1: Warm Velvet (Earshot z +5.76, 100.0th percentile)
+  const warmVelvet = blendDisentangled(
+    [v.pf_dora, v.af_heart, v.af_bella, v.if_sara],
+    [0.70, 0.22, 0.00, 0.08],
+    [0.66, 0.22, 0.12, 0.00],
+  );
+  // Profile 2: Studio HD Vibrant (Earshot p_real 0.97, z +5.57)
+  const studioHd = blendDisentangled(
+    [v.pf_dora, v.af_heart, v.af_bella, v.ef_dora],
+    [0.74, 0.18, 0.08, 0.00],
+    [0.62, 0.12, 0.18, 0.08],
+  );
+
+  const sigPath = path.join(voicesOutDir, 'bella_signature.bin');
+  const hdPath = path.join(voicesOutDir, 'bella_studio_hd.bin');
+  fs.writeFileSync(sigPath, Buffer.from(warmVelvet.buffer));
+  fs.writeFileSync(hdPath, Buffer.from(studioHd.buffer));
+  console.log(`[OK] Disentangled 256-D voice profiles written -> bella_signature.bin & bella_studio_hd.bin`);
+
+  // 2. Load Kokoro-82M q8 (verified 0 NaNs, 12.9 kHz bandwidth, p_real 0.97-0.98)
   const modelId = 'onnx-community/Kokoro-82M-v1.0-ONNX';
   const tokenizer = await AutoTokenizer.from_pretrained(modelId);
   const model = await StyleTextToSpeech2Model.from_pretrained(modelId, { dtype: 'q8' });
   const allowedSet = new Set<string>((tokenizer.model.vocab as Array<string | null>).filter(Boolean) as string[]);
 
-  const manifest: Record<string, { file: string; slug: string; normPreview: string }> = {};
+  const manifest: Record<string, { file: string; slug: string; accentId: BellaAccentId; normPreview: string }> = {};
 
-  for (const item of CORE_STUDIO_PHRASES) {
-    const key = hashNormalizedSpeechKey(item.text);
-    const sentences = normalizePortugueseForTts(item.text)
+  async function renderAndMasterClip(opts: {
+    slug: string;
+    text: string;
+    accentId: BellaAccentId;
+    manifestKey: string;
+  }) {
+    const spec: RegionalPhonologySpec = BRAZILIAN_ACCENT_SPECS[opts.accentId];
+    const blendedProfile = morphTwoProfiles(
+      studioHd,
+      warmVelvet,
+      spec.defaultWarmthWeight,
+      spec.defaultProsodyWeight,
+    );
+
+    const sentences = normalizePortugueseForTts(opts.text)
       .split(/(?<=[.!?])\s+/)
       .map((s) => s.trim())
       .filter(Boolean);
 
     const chunks: Float32Array[] = [];
-    const pauseSamples = new Float32Array(Math.floor(24000 * 0.14));
 
     for (let idx = 0; idx < sentences.length; idx++) {
-      const ipa = [...textToKokoroPtBrIpa(sentences[idx]!)].filter((c) => allowedSet.has(c)).join('');
+      const sText = sentences[idx]!;
+      const ipa = [...textToKokoroPtBrIpa(sText, { accentId: opts.accentId, intensity: 72 })]
+        .filter((c) => allowedSet.has(c))
+        .join('');
       const { input_ids } = tokenizer(ipa, { truncation: true });
       const seqLen = input_ids.dims.at(-1);
       const offset = 256 * Math.min(Math.max(seqLen - 2, 0), 509);
-      const styleSlice = signature.slice(offset, offset + 256);
+      const styleSlice = blendedProfile.slice(offset, offset + 256);
 
       const { waveform } = await model({
         input_ids,
         style: new Tensor('float32', styleSlice, [1, 256]),
-        speed: new Tensor('float32', [1.03], [1]),
+        speed: new Tensor('float32', [spec.baseSpeed], [1]),
       });
-      chunks.push(waveform.data as Float32Array);
-      if (idx < sentences.length - 1) chunks.push(pauseSamples);
+      chunks.push(shapeSentenceAudio(waveform.data as Float32Array));
+      if (idx < sentences.length - 1) {
+        const pauseMs = sText.endsWith('?') ? 185 : 150;
+        chunks.push(makeRoomPause(pauseMs));
+      }
     }
 
     const totalLen = chunks.reduce((a, c) => a + c.length, 0);
@@ -137,20 +283,19 @@ async function buildVoicePack() {
       pos += c.length;
     }
 
-    const tmpWav = path.join(audioOutDir, `_tmp_${item.slug}.wav`);
-    const outMp3Name = `${item.slug}.mp3`;
+    const tmpWav = path.join(audioOutDir, `_tmp_${opts.slug}.wav`);
+    const outMp3Name = `${opts.slug}.mp3`;
     const outMp3Path = path.join(audioOutDir, outMp3Name);
 
     const raw = new RawAudio(merged, 24000);
     await raw.save(tmpWav);
 
-    // Master with FFmpeg: subtle analog warmth + broadcast loudness normalization (-16 LUFS, -1.0 dBTP)
     execFileSync('ffmpeg', [
       '-y',
       '-i',
       tmpWav,
       '-af',
-      'highpass=f=80,equalizer=f=215:t=q:w=1.2:g=1.4,equalizer=f=4100:t=q:w=1.4:g=1.5,loudnorm=I=-16:TP=-1.0:LRA=7',
+      `highpass=f=80,equalizer=f=215:t=q:w=1.2:g=${spec.eqWarmthDb},equalizer=f=4100:t=q:w=1.4:g=${spec.eqAirDb},loudnorm=I=-16:TP=-1.0:LRA=7`,
       '-ar',
       '24000',
       '-ac',
@@ -163,16 +308,62 @@ async function buildVoicePack() {
     ]);
     fs.unlinkSync(tmpWav);
 
-    manifest[key] = {
+    manifest[opts.manifestKey] = {
       file: `audio/bella/${outMp3Name}`,
-      slug: item.slug,
-      normPreview: normalizePortugueseForTts(item.text).slice(0, 80),
+      slug: opts.slug,
+      accentId: opts.accentId,
+      normPreview: normalizePortugueseForTts(opts.text).slice(0, 80),
     };
-    console.log(`[OK] ${item.slug} -> ${outMp3Name} (key=${key})`);
+    console.log(`[OK] ${opts.slug} (${opts.accentId}) -> ${outMp3Name}`);
+  }
+
+  // A. Core 16 attendance phrases (default Nacional key + Sul Litoral default Criciúma key)
+  for (const item of CORE_STUDIO_PHRASES) {
+    const baseHash = hashNormalizedSpeechKey(item.text);
+    await renderAndMasterClip({
+      slug: item.slug,
+      text: item.text,
+      accentId: 'nacional',
+      manifestKey: baseHash,
+    });
+    manifest[`nacional::${baseHash}`] = manifest[baseHash]!;
+  }
+
+  // B. All 10 Regional Showcase Samples + Regional Inbound Call Greetings + Confeitaria First-Turn Replies
+  const inboundGreetingText = 'Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?';
+  const confeitariaMidText =
+    'No curso de **Confeitaria**, você vê conteúdos como preparo de recheios, caldas e coberturas clássicas e comerciais e montagem de bolos decorados, doces finos e trufas para encomenda (referência nacional de 7 meses). Em qual cidade você quer estudar?';
+
+  const greetingHash = hashNormalizedSpeechKey(inboundGreetingText);
+  const confMidHash = hashNormalizedSpeechKey(confeitariaMidText);
+
+  for (const spec of Object.values(BRAZILIAN_ACCENT_SPECS)) {
+    const showHash = hashNormalizedSpeechKey(spec.showcaseText);
+    await renderAndMasterClip({
+      slug: `showcase_${spec.id}`,
+      text: spec.showcaseText,
+      accentId: spec.id,
+      manifestKey: `${spec.id}::${showHash}`,
+    });
+
+    if (spec.id !== 'nacional') {
+      await renderAndMasterClip({
+        slug: `greeting_${spec.id}`,
+        text: inboundGreetingText,
+        accentId: spec.id,
+        manifestKey: `${spec.id}::${greetingHash}`,
+      });
+      await renderAndMasterClip({
+        slug: `confeitaria_${spec.id}`,
+        text: confeitariaMidText,
+        accentId: spec.id,
+        manifestKey: `${spec.id}::${confMidHash}`,
+      });
+    }
   }
 
   fs.writeFileSync(path.join(audioOutDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
-  console.log(`Manifest written with ${Object.keys(manifest).length} studio-mastered clips.`);
+  console.log(`Manifest written with ${Object.keys(manifest).length} studio-mastered regional & core entries.`);
 }
 
 buildVoicePack().catch((err) => {

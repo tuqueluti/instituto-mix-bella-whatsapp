@@ -10,6 +10,7 @@ import {
   VolumeX,
   Hand,
   Sparkles,
+  Sliders,
 } from 'lucide-react';
 import { apiFetch, detectRuntimeMode } from './api.js';
 import {
@@ -18,8 +19,18 @@ import {
   subscribeBellaEngine,
   warmupBellaNeuralWorkerInBackground,
   getBellaEngineState,
+  getBellaVoiceSettings,
+  updateBellaVoiceSettings,
+  syncBellaAccentWithUnit,
   type NeuralEngineState,
 } from './bella-voice-player.js';
+import {
+  BRAZILIAN_ACCENT_SPECS,
+  MACRO_REGIONS_ORDER,
+  listAccentsByMacroRegion,
+  type BellaAccentId,
+  type BellaVoiceSettings,
+} from '../voice/brazilian-accents.js';
 
 interface SimEntry {
   id: string;
@@ -39,6 +50,7 @@ interface SimulatorProps {
     display_phone: string;
   }>;
   onActivity: (conversationId?: string) => void;
+  onOpenAccentStudio?: () => void;
 }
 
 const PRESETS = [
@@ -57,6 +69,7 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
   operatorToken,
   units,
   onActivity,
+  onOpenAccentStudio,
 }) => {
   const [businessNumberId, setBusinessNumberId] = useState('bnum-criciuma');
   const [contactWaId, setContactWaId] = useState('5548999770011');
@@ -64,13 +77,14 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
   const [inputText, setInputText] = useState('');
   const [autoSpeakChat, setAutoSpeakChat] = useState(true);
   const [engineState, setEngineState] = useState<NeuralEngineState>(getBellaEngineState());
+  const [voiceSettings, setVoiceSettings] = useState<BellaVoiceSettings>(getBellaVoiceSettings());
 
   const [entries, setEntries] = useState<SimEntry[]>([
     {
       id: 'init-1',
       role: 'event',
       modality: 'Bella Neural',
-      text: 'Voz Neural da Bella ativa (Kokoro-82M pt-BR · -16 LUFS · 100% sem chave de API). Ligue para a Bella ou envie mensagem para ouvir!',
+      text: 'Voz Neural da Bella v2 ativa (Kokoro-82M · p_real 0.98 · 10 sotaques regionais do Brasil · 100% sem chave de API). Escolha o sotaque acima ou ligue para ouvir!',
       time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
     },
   ]);
@@ -89,16 +103,23 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
   const [lastCallTelemetry, setLastCallTelemetry] = useState<string | null>(null);
 
   useEffect(() => {
-    subscribeBellaEngine(
+    const unsub = subscribeBellaEngine(
       (speaking) => setAssistantSpeaking(speaking),
       (st) => setEngineState(st),
+      (nextSettings) => setVoiceSettings(nextSettings),
     );
     warmupBellaNeuralWorkerInBackground();
     return () => {
+      unsub();
       stopBellaAudio();
       wsRef.current?.close();
     };
   }, []);
+
+  useEffect(() => {
+    const selectedUnit = units.find((u) => u.business_number_id === businessNumberId);
+    syncBellaAccentWithUnit(businessNumberId, selectedUnit?.city);
+  }, [businessNumberId, units]);
 
   const appendEntry = (role: SimEntry['role'], modality: string, text: string) => {
     setEntries((prev) => [
@@ -463,6 +484,61 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
               fontSize: 11.5,
             }}
           />
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto', gap: 5, marginBottom: 8 }}>
+          <select
+            aria-label="Sotaque regional brasileiro da Bella"
+            value={voiceSettings.accentId}
+            onChange={(e) => {
+              const nextId = e.target.value as BellaAccentId;
+              const updated = updateBellaVoiceSettings({ accentId: nextId, autoFollowUnit: false });
+              const spec = BRAZILIAN_ACCENT_SPECS[nextId];
+              speakBellaNeural(spec.showcaseText, updated).catch(() => undefined);
+            }}
+            style={{
+              background: '#111b21',
+              color: '#34d399',
+              border: '1px solid #1f5142',
+              borderRadius: 5,
+              padding: '4px 6px',
+              fontSize: 11.5,
+              fontWeight: 600,
+            }}
+          >
+            {MACRO_REGIONS_ORDER.map((reg) => (
+              <optgroup key={reg} label={`Região ${reg}`}>
+                {listAccentsByMacroRegion(reg).map((s) => (
+                  <option key={s.id} value={s.id}>
+                    Sotaque: {s.shortBadge} ({s.label})
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="btn btn-sm"
+            style={{ background: '#132a23', color: '#34d399', borderColor: '#1f5142', padding: '4px 7px', fontSize: 11 }}
+            onClick={() => {
+              const spec = BRAZILIAN_ACCENT_SPECS[voiceSettings.accentId];
+              speakBellaNeural(spec.showcaseText).catch(() => undefined);
+            }}
+            title="Ouvir demonstração do sotaque regional ativo"
+          >
+            <Volume2 size={12} /> Demo
+          </button>
+          {onOpenAccentStudio && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ background: '#2a3942', color: '#e9edef', borderColor: '#3b4a54', padding: '4px 7px', fontSize: 11 }}
+              onClick={onOpenAccentStudio}
+              title="Abrir Estúdio Completo de Sotaques, Timbre 128-D e Prosódia"
+            >
+              <Sliders size={12} /> Ajustar
+            </button>
+          )}
         </div>
 
         <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
