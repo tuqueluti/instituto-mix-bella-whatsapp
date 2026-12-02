@@ -112,7 +112,7 @@ export interface BellaVoiceSettings {
 export const DEFAULT_BELLA_VOICE_SETTINGS: BellaVoiceSettings = {
   accentId: 'sul_litoral',
   intonationId: 'teaser_inauguracao',
-  autoFollowUnit: true,
+  autoFollowUnit: false,
   intensity: 75,
   warmth: 68,
   expressiveness: 82,

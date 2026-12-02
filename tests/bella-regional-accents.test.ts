@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
+import { createDatabase } from '../src/db/index.js';
+import { importOfficialCatalogs } from '../src/catalog/importer.js';
+import { seedDemoEnvironment } from '../src/catalog/seed-demo.js';
+import { handleConversationTurn } from '../src/services/attendant-engine.js';
 import {
   BRAZILIAN_ACCENT_SPECS,
+  DEFAULT_BELLA_VOICE_SETTINGS,
   MACRO_REGIONS_ORDER,
   inferAccentFromUnit,
   listAccentsByMacroRegion,
@@ -83,5 +88,54 @@ describe('Bella Neural Voice Engine · Sotaques Regionais do Brasil e Sandhi Con
         expect(KOKORO_ALLOWED_CHARS.has(ch)).toBe(true);
       }
     }
+  });
+
+  it('mantém voz consistente travada por padrão, zero "assistente virtual" e conversa contínua natural em múltiplos turnos', async () => {
+    expect(DEFAULT_BELLA_VOICE_SETTINGS.autoFollowUnit).toBe(false);
+
+    const db = await createDatabase({ inMemory: true });
+    await importOfficialCatalogs(db);
+    await seedDemoEnvironment(db);
+
+    const turns = [
+      'Oi, tudo bem?',
+      'quero aprender a fazer bolo pra vender',
+      'mas eu nunca fiz bolo na vida, começo do zero?',
+      'moro em Criciúma',
+      'quanto tempo dura o curso?',
+      'gostei desse horário!',
+      'obrigada!',
+    ];
+
+    const replies: string[] = [];
+    for (const text of turns) {
+      const out = await handleConversationTurn(db, {
+        contactWaId: '5548998881234',
+        contactName: 'Juliana',
+        businessNumberId: 'bnum-criciuma',
+        modality: 'text',
+        text,
+      });
+      expect(out.replyText.toLowerCase()).not.toContain('assistente virtual');
+      expect(out.spokenText.toLowerCase()).not.toContain('assistente virtual');
+      expect(out.spokenText.toLowerCase()).not.toContain('[demo]');
+      replies.push(out.replyText);
+    }
+
+    // Turn 1: natural greeting as Bella
+    expect(replies[0]).toContain('Bella');
+    // Turn 3: beginner reassurance without repeating Turn 2
+    expect(replies[2]).toContain('do zero');
+    expect(replies[2]).not.toBe(replies[1]);
+    // Turn 5: answers duration directly without repeating Turn 4
+    expect(replies[4]).toContain('7 meses');
+    expect(replies[4]).not.toBe(replies[3]);
+    // Turn 6: positive reaction advances naturally without repeating Turn 4
+    expect(replies[5]).toContain('pré-matrícula');
+    expect(replies[5]).not.toBe(replies[3]);
+    // Turn 7: warm human thanks
+    expect(replies[6]).toContain('feliz em ajudar');
+
+    await db.close();
   });
 });

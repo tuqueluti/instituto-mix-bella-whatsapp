@@ -13,6 +13,7 @@ import {
   atualizarPreferenciaContato,
   solicitarPermissaoEProgramarRetorno,
 } from './permissions-and-queue.js';
+import { tryNaturalHumanContinuation, type RecentChatMessage } from './human-conversation.js';
 
 export interface ToolExecutionTrace {
   toolName:
@@ -38,6 +39,7 @@ export interface ConversationTurnInput {
   externalMessageId?: string;
   callId?: string;
   voiceServiceDegraded?: boolean;
+  interactiveHumanMode?: boolean;
   now?: Date;
 }
 
@@ -64,8 +66,15 @@ function norm(s: string): string {
 }
 
 const KNOWN_CITIES: Array<{ match: string; display: string; state?: string }> = [
+  { match: 'passo de torres', display: 'Passo de Torres', state: 'SC' },
+  { match: 'ouro branco', display: 'Ouro Branco', state: 'MG' },
+  { match: 'posse', display: 'Posse', state: 'GO' },
   { match: 'nova veneza', display: 'Nova Veneza', state: 'SC' },
   { match: 'criciuma', display: 'Criciúma', state: 'SC' },
+  { match: 'ararangua', display: 'Araranguá', state: 'SC' },
+  { match: 'sombrio', display: 'Sombrio', state: 'SC' },
+  { match: 'icara', display: 'Içara', state: 'SC' },
+  { match: 'tubarao', display: 'Tubarão', state: 'SC' },
   { match: 'manaus cidade nova', display: 'Manaus Cidade Nova', state: 'AM' },
   { match: 'cidade nova', display: 'Manaus Cidade Nova', state: 'AM' },
   { match: 'manaus centro', display: 'Manaus Centro', state: 'AM' },
@@ -74,7 +83,15 @@ const KNOWN_CITIES: Array<{ match: string; display: string; state?: string }> = 
   { match: 'chapeco', display: 'Chapecó', state: 'SC' },
   { match: 'joinville', display: 'Joinville', state: 'SC' },
   { match: 'curitiba', display: 'Curitiba', state: 'PR' },
+  { match: 'porto alegre', display: 'Porto Alegre', state: 'RS' },
   { match: 'sao paulo', display: 'São Paulo', state: 'SP' },
+  { match: 'rio de janeiro', display: 'Rio de Janeiro', state: 'RJ' },
+  { match: 'belo horizonte', display: 'Belo Horizonte', state: 'MG' },
+  { match: 'recife', display: 'Recife', state: 'PE' },
+  { match: 'salvador', display: 'Salvador', state: 'BA' },
+  { match: 'fortaleza', display: 'Fortaleza', state: 'CE' },
+  { match: 'belem', display: 'Belém', state: 'PA' },
+  { match: 'brasilia', display: 'Brasília', state: 'DF' },
   { match: 'goiania', display: 'Goiânia', state: 'GO' },
 ];
 
@@ -421,6 +438,15 @@ export async function handleConversationTurn(
     );
   }
 
+  // Load recent conversation history BEFORE inserting current inbound turn so multi-turn human continuation knows full context
+  const recentMsgRes = await db.query<RecentChatMessage>(
+    `select sender_role, body from messages
+     where conversation_id = $1 and sender_role in ('contact', 'assistant')
+     order by created_at desc limit 10`,
+    [conv.id],
+  );
+  const recentMessages: RecentChatMessage[] = [...recentMsgRes.rows].reverse();
+
   // Persist inbound message
   await db.query(
     `insert into messages (
@@ -454,10 +480,8 @@ export async function handleConversationTurn(
     };
   }
 
-  // Identidade oficial exclusiva: Bella, assistente virtual do Instituto Mix
-  const introGreeting = isFirstConversationTurn
-    ? 'Oi, aqui é a Bella, assistente virtual do Instituto Mix. '
-    : '';
+  // Identidade exclusiva: somente Bella, do Instituto Mix (sem "assistente virtual")
+  const introGreeting = isFirstConversationTurn ? 'Oi! Aqui é a Bella, do Instituto Mix. ' : '';
 
   const nText = norm(input.text);
   let replyText = '';
@@ -964,7 +988,75 @@ export async function handleConversationTurn(
         }
       }
 
-      if (!currentFormation && asksFinancialPriceOrSchedule) {
+      const isExplicitNewPriceOrScheduleQuestion =
+        asksFinancialPriceOrSchedule &&
+        (!previousFormation ||
+          !conv.preferred_city ||
+          /\b(qual o valor|quanto custa|qual o preco|qual a mensalidade|quais os horarios|qual o horario|quando comeca|desconto de outra|mesmo valor)\b/.test(
+            nText,
+          ));
+
+      const isInitialCourseOrLocationTurn = Boolean(
+        (topCandidate && topCandidate.id !== previousFormation?.id) ||
+          mentionedCity ||
+          mentionedShift ||
+          isExplicitNewPriceOrScheduleQuestion,
+      );
+
+      let humanHandled = false;
+      if (!isInitialCourseOrLocationTurn) {
+        let unitNameForHuman: string | null = null;
+        let unitAddressForHuman: string | null = null;
+        let validOffersForHuman: LocalOfferRow[] = [];
+
+        if (currentFormation && activeCity) {
+          const locSnap = await localizarUnidadeEConsultarOferta(db, {
+            cityOrUnitQuery: activeCity,
+            formationId: currentFormation.id,
+            preferredShift: (activeShift as 'manha' | 'tarde' | 'noite' | 'sabado' | undefined) ?? undefined,
+            nowIso: now.toISOString(),
+          });
+          if (locSnap.selectedUnit) {
+            activeUnitId = locSnap.selectedUnit.id;
+            unitNameForHuman = locSnap.selectedUnit.name;
+            unitAddressForHuman = locSnap.selectedUnit.address;
+            validOffersForHuman = locSnap.validOffers;
+          }
+        }
+
+        const humanOut = await tryNaturalHumanContinuation({
+          userText: input.text,
+          normalizedText: nText,
+          isFirstTurn: isFirstConversationTurn,
+          modality: input.modality,
+          recentMessages,
+          currentFormation,
+          activeCity,
+          activeShift,
+          unitName: unitNameForHuman,
+          unitAddress: unitAddressForHuman,
+          validOffers: validOffersForHuman,
+          interactiveHumanMode: input.interactiveHumanMode,
+        });
+
+        if (humanOut.handled) {
+          humanHandled = true;
+          replyText = humanOut.replyText;
+          if (humanOut.openQuestion !== undefined) openQuestion = humanOut.openQuestion;
+          if (humanOut.callShouldEnd) callShouldEnd = true;
+          if (currentFormation) {
+            sources.push({
+              id: currentFormation.id,
+              title: `${currentFormation.official_name} (${currentFormation.responsible_institution})`,
+              url: currentFormation.official_url,
+            });
+          }
+        }
+      }
+
+      if (humanHandled) {
+        // Natural human continuation handled the turn smoothly!
+      } else if (!currentFormation && asksFinancialPriceOrSchedule) {
         openQuestion = 'Identificar curso e cidade para informar valor e horários vigentes';
         replyText = `${introGreeting}Os valores, turnos e datas de início variam conforme o curso e a unidade. Qual curso você tem interesse em fazer e em qual cidade?`;
       } else if (!currentFormation) {

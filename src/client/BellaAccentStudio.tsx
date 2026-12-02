@@ -87,18 +87,17 @@ export const BellaAccentStudio: React.FC<BellaAccentStudioProps> = ({ blindVoice
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <h2 style={{ margin: 0, fontSize: 15.5 }}>
-              Voz Oficial Bella Aoede 48 kHz (Pegada Teasers Passo de Torres · Posse · Ouro Branco)
+              Voz Oficial Consistente da Bella · Aoede 48 kHz (Passo de Torres · Posse · Ouro Branco)
             </h2>
             <span className="badge badge-ok">
-              <Sparkles size={11} /> Aoede 48 kHz · Earshot z +7.86 · p_real 0.97
+              <Sparkles size={11} /> Timbre Único Travado · 48 kHz · p_real 0.99
             </span>
             <span className="mono badge badge-neutral">{activeSpec.bcp47Lect}</span>
           </div>
           <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 4 }}>
-            Mesma voz (<span className="mono">Aoede</span>), sorriso aberto na voz, brilho de estúdio em{' '}
-            <span className="mono">3,7 kHz (+2,2 dB)</span> e compressor broadcast <span className="mono">2.4:1</span>{' '}
-            dos vídeos de inauguração das escolas de <strong>Passo de Torres/SC</strong>, <strong>Posse/GO</strong> e{' '}
-            <strong>Ouro Branco/MG</strong>, com ajustador das 5 regiões do Brasil.
+            Timbre único e consistente da <strong>Bella</strong> (<span className="mono">Aoede 48 kHz</span>) do início ao fim da conversa, com presença{' '}
+            <span className="mono">3,7 kHz (+2,0 dB)</span> e compressor broadcast <span className="mono">2.2:1</span>{' '}
+            na pegada de <strong>Passo de Torres/SC</strong>, <strong>Posse/GO</strong> e <strong>Ouro Branco/MG</strong>.
           </div>
         </div>
 

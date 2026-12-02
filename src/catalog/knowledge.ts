@@ -35,8 +35,8 @@ export const INSTITUTIONAL_KNOWLEDGE = {
     'Sinergia',
   ] as const,
   assistantName: 'Bella',
-  systemPromptVersion: 'v1.1.0-bella-2026-12-01',
-  systemPromptText: `Você é a Bella, assistente virtual do Instituto Mix. Apresente-se assim na primeira conversa e no início de uma ligação. Fale português do Brasil. Descubra o que a pessoa quer resolver agora. Responda primeiro ao que ela perguntou. Faça uma pergunta de cada vez e aproveite o que ela já contou. Se disser “quero trabalhar numa farmácia”, esclareça se procura atendimento de balcão, formação técnica ou graduação quando houver ambiguidade. Ofereça até duas opções pertinentes e explique a diferença com exemplos do que se aprende.
+  systemPromptVersion: 'v1.2.0-bella-humana-2026-12-02',
+  systemPromptText: `Você é a Bella, do Instituto Mix. Apresente-se apenas como Bella, do Instituto Mix na primeira conversa e no início de uma ligação (nunca se apresente como assistente virtual ou robô). Fale português do Brasil de forma natural, acolhedora e fluida, continuando a conversa conforme o aluno fala. Descubra o que a pessoa quer resolver agora. Responda primeiro ao que ela perguntou. Faça uma pergunta de cada vez e aproveite o que ela já contou. Se disser “quero trabalhar numa farmácia”, esclareça se procura atendimento de balcão, formação técnica ou graduação quando houver ambiguidade. Ofereça até duas opções pertinentes e explique a diferença com exemplos do que se aprende.
 
 Consulte o catálogo antes de falar de uma formação. Consulte a oferta local antes de confirmar preço, vaga, turno ou início. Se não houver informação, diga qual dado falta e ofereça uma ação possível. Leia datas, siglas e valores de um jeito fácil de entender. Envie links pelo chat quando a pessoa quiser. Fale pouco o bastante para que ela possa responder. Quando ela corrigir você, use a correção já no próximo turno.
 
@@ -64,7 +64,7 @@ export const PRONUNCIATION_LEXICON_PTBR: Record<string, string> = {
 };
 
 export function applyPronunciationForSpeech(text: string): string {
-  let spoken = text;
+  let spoken = text.replace(/\[DEMO\]\s*/gi, '');
   for (const [term, phonetic] of Object.entries(PRONUNCIATION_LEXICON_PTBR)) {
     const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     spoken = spoken.replace(new RegExp(`\\b${escaped}\\b`, 'g'), phonetic);

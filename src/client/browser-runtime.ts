@@ -435,6 +435,7 @@ export async function handleBrowserApiRequest<T = unknown>(
       businessNumberId: String(body.businessNumberId ?? 'bnum-criciuma'),
       modality: (body.modality as 'text' | 'audio_note' | 'voice_call_turn') ?? 'text',
       text: String(body.text ?? ''),
+      interactiveHumanMode: true,
     })) as T;
   }
 
@@ -534,7 +535,7 @@ export async function runBrowserPortableCallAction(params: {
        values ($1, $2, $3, $4, 'inbound', $5, 'connected', 4, 'bella_ptbr', now(), now())`,
       [callId, contactId, bnumRes.rows[0]?.unit_id ?? null, params.businessNumberId, externalCallId],
     );
-    const greeting = 'Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?';
+    const greeting = 'Oi! Aqui é a Bella, do Instituto Mix. Como posso te ajudar?';
     return {
       callId,
       externalCallId,
@@ -563,6 +564,7 @@ export async function runBrowserPortableCallAction(params: {
       modality: 'voice_call_turn',
       text: params.transcript ?? '',
       callId: params.callId,
+      interactiveHumanMode: true,
     });
     await db.query(
       `insert into voice_turn_metrics (call_id, turn_index, environment_mode, measurement_source, network_ms, vad_eos_ms, db_tool_ms, model_first_sample_ms, playback_queue_ms, total_turn_ms, voice_id)

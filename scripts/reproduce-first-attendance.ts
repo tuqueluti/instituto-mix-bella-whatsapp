@@ -86,7 +86,7 @@ async function runFirstAttendanceScript() {
     rmsEnergy: 0.095,
     transcriptSnippet: 'na verdade, queria saber se tem à noite',
     fullAssistantUtterance:
-      'Oi, aqui é a assistente virtual do Instituto Mix. Você pediu um retorno sobre o curso de Confeitaria. Temos turmas abertas de manhã e à tarde.',
+      'Oi! Aqui é a Bella, do Instituto Mix. Você pediu um retorno sobre o curso de Confeitaria. Temos turmas abertas de manhã e à tarde.',
     elapsedPlaybackRatio: 0.55,
   });
   console.log(`6) Interrupção (Barge-in): cortado em ${barge.bargeInStopMs}ms | Trecho preservado: "${barge.preservedPlayedText}"\n`);

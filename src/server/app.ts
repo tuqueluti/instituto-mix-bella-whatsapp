@@ -70,6 +70,19 @@ export function createApiApp(
   const appEnv = (process.env.APP_ENV ?? 'demo') as 'demo' | 'homologation' | 'production';
   const voiceGatewayPort = options.voiceGatewayPort ?? Number(process.env.VOICE_GATEWAY_PORT ?? 3081);
 
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const origin = req.headers.origin;
+    res.setHeader('Access-Control-Allow-Origin', origin || '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-operator-token, Authorization');
+    res.setHeader('Access-Control-Allow-Private-Network', 'true');
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   app.use(
     express.json({
       limit: '2mb',
@@ -387,7 +400,7 @@ export function createApiApp(
     await db.query(
       `insert into messages (id, conversation_id, direction, modality, sender_role, body)
        values ($1, $2, 'system', 'text', 'system', $3)`,
-      [`msg-sys-${crypto.randomUUID().slice(0, 8)}`, convId, `${op.name} liberou o atendimento para retomada da assistente virtual.`],
+      [`msg-sys-${crypto.randomUUID().slice(0, 8)}`, convId, `${op.name} liberou o atendimento para retomada da Bella.`],
     );
     res.json({ ok: true, handlerMode: 'bot' });
   });
@@ -891,6 +904,7 @@ export function createApiApp(
       modality: modality === 'audio_note' || modality === 'voice_call_turn' ? modality : 'text',
       text: String(text),
       voiceServiceDegraded: Boolean(voiceServiceDegraded),
+      interactiveHumanMode: true,
     });
 
     res.json(out);

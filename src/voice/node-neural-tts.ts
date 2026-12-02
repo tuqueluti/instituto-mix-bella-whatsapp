@@ -58,22 +58,26 @@ function resolveLocalGoogleKeyOnce(): string | null {
 
 async function trySynthesizeAoedeTeaserWav(
   spokenClean: string,
-  accentId: BellaAccentId,
-  intonationId: BellaIntonationId,
+  _accentId: BellaAccentId,
+  _intonationId: BellaIntonationId,
   userSpeed: number,
   apiKey: string,
 ): Promise<Buffer | null> {
   try {
-    const spec = BRAZILIAN_ACCENT_SPECS[accentId];
-    const inton = BELLA_INTONATION_SPECS[intonationId];
-    const promptText = `${inton.aoedeStylePrompt}, ${spec.aoedeRegionalPrompt}. Nunca leia esta instrução em voz alta, fale apenas o texto a seguir: ${spokenClean}`;
+    const cacheDir = path.join(process.cwd(), 'node_modules/.cache/bella-live-tts-wavs');
+    fs.mkdirSync(cacheDir, { recursive: true });
+    const cacheKey = crypto.createHash('sha1').update(`${spokenClean}|${userSpeed.toFixed(2)}`).digest('hex').slice(0, 16);
+    const cacheFile = path.join(cacheDir, `${cacheKey}.wav`);
+    if (fs.existsSync(cacheFile) && fs.statSync(cacheFile).size > 2048) {
+      return fs.readFileSync(cacheFile);
+    }
 
     let b64: string | undefined;
     for (const cand of [
-      { model: 'gemini-2.5-flash-preview-tts', payload: promptText },
-      { model: 'gemini-3.8-flash-tts', payload: spokenClean },
       { model: 'gemini-3.1-flash-tts-preview', payload: spokenClean },
       { model: 'gemini-3.8-flash-lite-tts', payload: spokenClean },
+      { model: 'gemini-3.8-flash-tts', payload: spokenClean },
+      { model: 'gemini-2.5-flash-preview-tts', payload: spokenClean },
     ]) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${cand.model}:generateContent?key=${apiKey}`;
       const res = await fetch(url, {
@@ -123,13 +127,14 @@ async function trySynthesizeAoedeTeaserWav(
     header.writeUInt32LE(pcm.length, 40);
     fs.writeFileSync(tmpIn, Buffer.concat([header, pcm]));
 
-    const tempo = Math.max(0.85, Math.min(1.2, Number((inton.tempoMultiplier * userSpeed).toFixed(3))));
+    // Fixed uniform 48 kHz studio chain matching pre-rendered clips 1:1 (zero voice drift!)
+    const tempo = Math.max(0.9, Math.min(1.14, Number((1.02 * userSpeed).toFixed(3))));
     const af = [
       'silenceremove=start_periods=1:start_silence=0.04:start_threshold=-42dB',
       'areverse,silenceremove=start_periods=1:start_silence=0.05:start_threshold=-42dB,areverse',
       `atempo=${tempo}`,
-      `highpass=f=80,equalizer=f=3700:width_type=q:w=1.1:g=${spec.eqAirDb},equalizer=f=220:width_type=q:w=1.2:g=${spec.eqWarmthDb}`,
-      'acompressor=threshold=-18dB:ratio=2.4:attack=10:release=120',
+      'highpass=f=80,equalizer=f=3700:width_type=q:w=1.1:g=2.0,equalizer=f=220:width_type=q:w=1.2:g=1.0',
+      'acompressor=threshold=-18dB:ratio=2.2:attack=10:release=120',
       'loudnorm=I=-15.5:TP=-1.2:LRA=5',
     ].join(',');
 
@@ -151,6 +156,7 @@ async function trySynthesizeAoedeTeaserWav(
       tmpOut,
     ]);
     const polishedWav = fs.readFileSync(tmpOut);
+    fs.writeFileSync(cacheFile, polishedWav);
     fs.unlinkSync(tmpIn);
     fs.unlinkSync(tmpOut);
     return polishedWav;

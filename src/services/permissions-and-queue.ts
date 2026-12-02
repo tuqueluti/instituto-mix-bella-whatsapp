@@ -1078,7 +1078,7 @@ export async function processNextDueCallback(
   );
   const contact = contactRes.rows[0];
 
-  const assistantLabel = 'a Bella, assistente virtual do Instituto Mix';
+  const assistantLabel = 'a Bella, do Instituto Mix';
 
   const formationRes = claimed.formation_id
     ? await db.query<{ official_name: string }>('select official_name from formations where id = $1', [claimed.formation_id])

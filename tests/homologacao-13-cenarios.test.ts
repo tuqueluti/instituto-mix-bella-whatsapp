@@ -160,7 +160,7 @@ describe('Homologação e Aceite · 13 Cenários Reproduzíveis Instituto Mix', 
         events.push(msg);
         if (msg.type === 'signaling.accepted') {
           expect(msg.firstSyllableClipped).toBe(false);
-          expect(String(msg.greetingText)).toMatch(/^Oi, aqui é a Bella, assistente virtual do Instituto Mix/);
+          expect(String(msg.greetingText)).toMatch(/^Oi[!,.]?\s*Aqui é a Bella,\s*do Instituto Mix/i);
           expect(gw.getActiveSessionsCount()).toBe(1);
           ws.send(JSON.stringify({ type: 'call.hangup', reason: 'cliente_desligou' }));
         }

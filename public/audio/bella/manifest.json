@@ -1,69 +1,141 @@
 {
-  "3c6bae3f54917a": {
+  "e83a8be7be3652": {
     "file": "audio/bella/audition_sample.mp3",
     "slug": "audition_sample",
     "accentId": "sul_litoral",
-    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix em Criciúma e Nova Venez"
+    "normPreview": "Oi! Aqui é a Bella, do Instituto Mix em Criciúma e Nova Veneza. Posso te explica"
   },
-  "sul_litoral::3c6bae3f54917a": {
+  "sul_litoral::e83a8be7be3652": {
     "file": "audio/bella/audition_sample.mp3",
     "slug": "audition_sample",
     "accentId": "sul_litoral",
-    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix em Criciúma e Nova Venez"
+    "normPreview": "Oi! Aqui é a Bella, do Instituto Mix em Criciúma e Nova Veneza. Posso te explica"
   },
-  "nacional::3c6bae3f54917a": {
+  "nacional::e83a8be7be3652": {
     "file": "audio/bella/audition_sample.mp3",
     "slug": "audition_sample",
     "accentId": "sul_litoral",
-    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix em Criciúma e Nova Venez"
+    "normPreview": "Oi! Aqui é a Bella, do Instituto Mix em Criciúma e Nova Veneza. Posso te explica"
   },
-  "8b2c54152d5d04": {
+  "facc4828d9b4bb": {
     "file": "audio/bella/call_inbound_greeting.mp3",
     "slug": "call_inbound_greeting",
-    "accentId": "nacional",
-    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?"
+    "accentId": "sul_litoral",
+    "normPreview": "Oi! Aqui é a Bella, do Instituto Mix. Como posso te ajudar?"
   },
-  "nacional::8b2c54152d5d04": {
+  "sul_litoral::facc4828d9b4bb": {
     "file": "audio/bella/call_inbound_greeting.mp3",
     "slug": "call_inbound_greeting",
-    "accentId": "nacional",
-    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?"
+    "accentId": "sul_litoral",
+    "normPreview": "Oi! Aqui é a Bella, do Instituto Mix. Como posso te ajudar?"
   },
-  "917fc688c18fe7": {
+  "nacional::facc4828d9b4bb": {
+    "file": "audio/bella/call_inbound_greeting.mp3",
+    "slug": "call_inbound_greeting",
+    "accentId": "sul_litoral",
+    "normPreview": "Oi! Aqui é a Bella, do Instituto Mix. Como posso te ajudar?"
+  },
+  "sul_gaucho::facc4828d9b4bb": {
+    "file": "audio/bella/call_inbound_greeting.mp3",
+    "slug": "call_inbound_greeting",
+    "accentId": "sul_litoral",
+    "normPreview": "Oi! Aqui é a Bella, do Instituto Mix. Como posso te ajudar?"
+  },
+  "sudeste_sp::facc4828d9b4bb": {
+    "file": "audio/bella/call_inbound_greeting.mp3",
+    "slug": "call_inbound_greeting",
+    "accentId": "sul_litoral",
+    "normPreview": "Oi! Aqui é a Bella, do Instituto Mix. Como posso te ajudar?"
+  },
+  "sudeste_rj::facc4828d9b4bb": {
+    "file": "audio/bella/call_inbound_greeting.mp3",
+    "slug": "call_inbound_greeting",
+    "accentId": "sul_litoral",
+    "normPreview": "Oi! Aqui é a Bella, do Instituto Mix. Como posso te ajudar?"
+  },
+  "sudeste_mg::facc4828d9b4bb": {
+    "file": "audio/bella/call_inbound_greeting.mp3",
+    "slug": "call_inbound_greeting",
+    "accentId": "sul_litoral",
+    "normPreview": "Oi! Aqui é a Bella, do Instituto Mix. Como posso te ajudar?"
+  },
+  "nordeste_recife::facc4828d9b4bb": {
+    "file": "audio/bella/call_inbound_greeting.mp3",
+    "slug": "call_inbound_greeting",
+    "accentId": "sul_litoral",
+    "normPreview": "Oi! Aqui é a Bella, do Instituto Mix. Como posso te ajudar?"
+  },
+  "nordeste_bahia::facc4828d9b4bb": {
+    "file": "audio/bella/call_inbound_greeting.mp3",
+    "slug": "call_inbound_greeting",
+    "accentId": "sul_litoral",
+    "normPreview": "Oi! Aqui é a Bella, do Instituto Mix. Como posso te ajudar?"
+  },
+  "norte_manaus::facc4828d9b4bb": {
+    "file": "audio/bella/call_inbound_greeting.mp3",
+    "slug": "call_inbound_greeting",
+    "accentId": "sul_litoral",
+    "normPreview": "Oi! Aqui é a Bella, do Instituto Mix. Como posso te ajudar?"
+  },
+  "centro_oeste::facc4828d9b4bb": {
+    "file": "audio/bella/call_inbound_greeting.mp3",
+    "slug": "call_inbound_greeting",
+    "accentId": "sul_litoral",
+    "normPreview": "Oi! Aqui é a Bella, do Instituto Mix. Como posso te ajudar?"
+  },
+  "1fa3c5bdb09bfd": {
     "file": "audio/bella/call_outbound_confeitaria.mp3",
     "slug": "call_outbound_confeitaria",
     "accentId": "sul_litoral",
-    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Você pediu um retorno s"
+    "normPreview": "Oi! Aqui é a Bella, do Instituto Mix. Você pediu um retorno sobre o curso de Con"
   },
-  "sul_litoral::917fc688c18fe7": {
+  "sul_litoral::1fa3c5bdb09bfd": {
     "file": "audio/bella/call_outbound_confeitaria.mp3",
     "slug": "call_outbound_confeitaria",
     "accentId": "sul_litoral",
-    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Você pediu um retorno s"
+    "normPreview": "Oi! Aqui é a Bella, do Instituto Mix. Você pediu um retorno sobre o curso de Con"
   },
-  "nacional::917fc688c18fe7": {
+  "nacional::1fa3c5bdb09bfd": {
     "file": "audio/bella/call_outbound_confeitaria.mp3",
     "slug": "call_outbound_confeitaria",
     "accentId": "sul_litoral",
-    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Você pediu um retorno s"
+    "normPreview": "Oi! Aqui é a Bella, do Instituto Mix. Você pediu um retorno sobre o curso de Con"
   },
-  "911c15fafe8988": {
+  "4e1247972fff67": {
+    "file": "audio/bella/preset_oi_tudo_bem.mp3",
+    "slug": "preset_oi_tudo_bem",
+    "accentId": "sul_litoral",
+    "normPreview": "Oi, tudo ótimo por aqui! Aqui é a Bella, do Instituto Mix. Me conta, qual curso "
+  },
+  "sul_litoral::4e1247972fff67": {
+    "file": "audio/bella/preset_oi_tudo_bem.mp3",
+    "slug": "preset_oi_tudo_bem",
+    "accentId": "sul_litoral",
+    "normPreview": "Oi, tudo ótimo por aqui! Aqui é a Bella, do Instituto Mix. Me conta, qual curso "
+  },
+  "nacional::4e1247972fff67": {
+    "file": "audio/bella/preset_oi_tudo_bem.mp3",
+    "slug": "preset_oi_tudo_bem",
+    "accentId": "sul_litoral",
+    "normPreview": "Oi, tudo ótimo por aqui! Aqui é a Bella, do Instituto Mix. Me conta, qual curso "
+  },
+  "c8a7b47c777ce9": {
     "file": "audio/bella/preset_confeitaria_first.mp3",
     "slug": "preset_confeitaria_first",
     "accentId": "sul_litoral",
-    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. No curso de Confeitaria"
+    "normPreview": "Oi! Aqui é a Bella, do Instituto Mix. No curso de Confeitaria, você vê conteúdos"
   },
-  "sul_litoral::911c15fafe8988": {
+  "sul_litoral::c8a7b47c777ce9": {
     "file": "audio/bella/preset_confeitaria_first.mp3",
     "slug": "preset_confeitaria_first",
     "accentId": "sul_litoral",
-    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. No curso de Confeitaria"
+    "normPreview": "Oi! Aqui é a Bella, do Instituto Mix. No curso de Confeitaria, você vê conteúdos"
   },
-  "nacional::911c15fafe8988": {
+  "nacional::c8a7b47c777ce9": {
     "file": "audio/bella/preset_confeitaria_first.mp3",
     "slug": "preset_confeitaria_first",
     "accentId": "sul_litoral",
-    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. No curso de Confeitaria"
+    "normPreview": "Oi! Aqui é a Bella, do Instituto Mix. No curso de Confeitaria, você vê conteúdos"
   },
   "c87a9852a8213d": {
     "file": "audio/bella/preset_confeitaria_mid.mp3",
@@ -82,6 +154,42 @@
     "slug": "preset_confeitaria_mid",
     "accentId": "sul_litoral",
     "normPreview": "No curso de Confeitaria, você vê conteúdos como preparo de recheios, caldas e co"
+  },
+  "007608c349f36a": {
+    "file": "audio/bella/preset_comeco_do_zero_confeitaria.mp3",
+    "slug": "preset_comeco_do_zero_confeitaria",
+    "accentId": "sul_litoral",
+    "normPreview": "Pode ficar super tranquila, o curso de Confeitaria foi pensado justamente pra qu"
+  },
+  "sul_litoral::007608c349f36a": {
+    "file": "audio/bella/preset_comeco_do_zero_confeitaria.mp3",
+    "slug": "preset_comeco_do_zero_confeitaria",
+    "accentId": "sul_litoral",
+    "normPreview": "Pode ficar super tranquila, o curso de Confeitaria foi pensado justamente pra qu"
+  },
+  "nacional::007608c349f36a": {
+    "file": "audio/bella/preset_comeco_do_zero_confeitaria.mp3",
+    "slug": "preset_comeco_do_zero_confeitaria",
+    "accentId": "sul_litoral",
+    "normPreview": "Pode ficar super tranquila, o curso de Confeitaria foi pensado justamente pra qu"
+  },
+  "c515cd3d560a55": {
+    "file": "audio/bella/preset_aulas_praticas_confeitaria_criciuma.mp3",
+    "slug": "preset_aulas_praticas_confeitaria_criciuma",
+    "accentId": "sul_litoral",
+    "normPreview": "Em Confeitaria você aprende colocando a mão na massa na modalidade presencial co"
+  },
+  "sul_litoral::c515cd3d560a55": {
+    "file": "audio/bella/preset_aulas_praticas_confeitaria_criciuma.mp3",
+    "slug": "preset_aulas_praticas_confeitaria_criciuma",
+    "accentId": "sul_litoral",
+    "normPreview": "Em Confeitaria você aprende colocando a mão na massa na modalidade presencial co"
+  },
+  "nacional::c515cd3d560a55": {
+    "file": "audio/bella/preset_aulas_praticas_confeitaria_criciuma.mp3",
+    "slug": "preset_aulas_praticas_confeitaria_criciuma",
+    "accentId": "sul_litoral",
+    "normPreview": "Em Confeitaria você aprende colocando a mão na massa na modalidade presencial co"
   },
   "395885f69b8a3b": {
     "file": "audio/bella/preset_compare_panificacao_criciuma.mp3",
@@ -149,17 +257,17 @@
     "accentId": "nacional",
     "normPreview": "Combinado, posso programar a ligação pelo WhatsApp. Antes de confirmar o horário"
   },
-  "07f6566cb41e21": {
+  "8fe809e160a702": {
     "file": "audio/bella/preset_valores_instituto_first.mp3",
     "slug": "preset_valores_instituto_first",
     "accentId": "nacional",
-    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Os seis valores oficiai"
+    "normPreview": "Oi! Aqui é a Bella, do Instituto Mix. Os seis valores oficiais do Instituto Mix "
   },
-  "nacional::07f6566cb41e21": {
+  "nacional::8fe809e160a702": {
     "file": "audio/bella/preset_valores_instituto_first.mp3",
     "slug": "preset_valores_instituto_first",
     "accentId": "nacional",
-    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Os seis valores oficiai"
+    "normPreview": "Oi! Aqui é a Bella, do Instituto Mix. Os seis valores oficiais do Instituto Mix "
   },
   "08175a3778b8b5": {
     "file": "audio/bella/preset_valores_instituto_mid.mp3",
@@ -413,12 +521,6 @@
     "accentId": "sul_litoral",
     "normPreview": "Alô, Santa Catarina! Aqui é a Bella, do Instituto Mix em Passo de Tôrris, Criciú"
   },
-  "sul_litoral::8b2c54152d5d04": {
-    "file": "audio/bella/greeting_sul_litoral.mp3",
-    "slug": "greeting_sul_litoral",
-    "accentId": "sul_litoral",
-    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?"
-  },
   "cf79a8b9f3609d": {
     "file": "audio/bella/showcase_sul_gaucho.mp3",
     "slug": "showcase_sul_gaucho",
@@ -430,12 +532,6 @@
     "slug": "showcase_sul_gaucho",
     "accentId": "sul_gaucho",
     "normPreview": "Oi, tudo ótimo por aí? Aqui é a Bella, do Instituto Mix no Sul! As portas das tu"
-  },
-  "sul_gaucho::8b2c54152d5d04": {
-    "file": "audio/bella/greeting_sul_gaucho.mp3",
-    "slug": "greeting_sul_gaucho",
-    "accentId": "sul_gaucho",
-    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?"
   },
   "105549d9130b86": {
     "file": "audio/bella/showcase_sudeste_sp.mp3",
@@ -449,12 +545,6 @@
     "accentId": "sudeste_sp",
     "normPreview": "Oi! Aqui é a Bella, do Instituto Mix em São Paulo! Pra você que quer acelerar su"
   },
-  "sudeste_sp::8b2c54152d5d04": {
-    "file": "audio/bella/greeting_sudeste_sp.mp3",
-    "slug": "greeting_sudeste_sp",
-    "accentId": "sudeste_sp",
-    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?"
-  },
   "9548225eb26680": {
     "file": "audio/bella/showcase_sudeste_rj.mp3",
     "slug": "showcase_sudeste_rj",
@@ -466,12 +556,6 @@
     "slug": "showcase_sudeste_rj",
     "accentId": "sudeste_rj",
     "normPreview": "Oi! Aqui é a Bella, do Instituto Mix no Rio de Janeiro! As portas das nossas tur"
-  },
-  "sudeste_rj::8b2c54152d5d04": {
-    "file": "audio/bella/greeting_sudeste_rj.mp3",
-    "slug": "greeting_sudeste_rj",
-    "accentId": "sudeste_rj",
-    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?"
   },
   "d42aca76f1dd29": {
     "file": "audio/bella/showcase_sudeste_mg.mp3",
@@ -485,12 +569,6 @@
     "accentId": "sudeste_mg",
     "normPreview": "Ouro Branco e toda Minas Gerais, pode comemorar! Aqui é a Bella, do I-Ême! Temos"
   },
-  "sudeste_mg::8b2c54152d5d04": {
-    "file": "audio/bella/greeting_sudeste_mg.mp3",
-    "slug": "greeting_sudeste_mg",
-    "accentId": "sudeste_mg",
-    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?"
-  },
   "6066522a00d392": {
     "file": "audio/bella/showcase_nordeste_recife.mp3",
     "slug": "showcase_nordeste_recife",
@@ -502,12 +580,6 @@
     "slug": "showcase_nordeste_recife",
     "accentId": "nordeste_recife",
     "normPreview": "Oi, minha gente! Aqui é a Bella, da escola do Instituto Mix no Nordeste! As port"
-  },
-  "nordeste_recife::8b2c54152d5d04": {
-    "file": "audio/bella/greeting_nordeste_recife.mp3",
-    "slug": "greeting_nordeste_recife",
-    "accentId": "nordeste_recife",
-    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?"
   },
   "552ff40887a7b8": {
     "file": "audio/bella/showcase_nordeste_bahia.mp3",
@@ -521,12 +593,6 @@
     "accentId": "nordeste_bahia",
     "normPreview": "Oi, que alegria receber você! Aqui é a Bella, do Instituto Mix na Bahia e no Cea"
   },
-  "nordeste_bahia::8b2c54152d5d04": {
-    "file": "audio/bella/greeting_nordeste_bahia.mp3",
-    "slug": "greeting_nordeste_bahia",
-    "accentId": "nordeste_bahia",
-    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?"
-  },
   "d797875641cdff": {
     "file": "audio/bella/showcase_norte_manaus.mp3",
     "slug": "showcase_norte_manaus",
@@ -539,12 +605,6 @@
     "accentId": "norte_manaus",
     "normPreview": "Alô, Manaus e toda a Região Norte! Aqui é a Bella, do Instituto Mix! Nossas unid"
   },
-  "norte_manaus::8b2c54152d5d04": {
-    "file": "audio/bella/greeting_norte_manaus.mp3",
-    "slug": "greeting_norte_manaus",
-    "accentId": "norte_manaus",
-    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?"
-  },
   "aac64b0d0f4557": {
     "file": "audio/bella/showcase_centro_oeste.mp3",
     "slug": "showcase_centro_oeste",
@@ -556,11 +616,5 @@
     "slug": "showcase_centro_oeste",
     "accentId": "centro_oeste",
     "normPreview": "Alô, Posse, Goiânia e todo o Centro-Oeste! Aqui é a Bella, do Instituto Mix! As "
-  },
-  "centro_oeste::8b2c54152d5d04": {
-    "file": "audio/bella/greeting_centro_oeste.mp3",
-    "slug": "greeting_centro_oeste",
-    "accentId": "centro_oeste",
-    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?"
   }
 }

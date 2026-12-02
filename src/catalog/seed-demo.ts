@@ -475,7 +475,7 @@ export async function seedDemoEnvironment(db: SeedDbCapable): Promise<void> {
       `insert into messages (id, conversation_id, direction, modality, sender_role, body, sources_json)
        values
          ('msg-raf-1', 'conv-rafael-manaus', 'inbound', 'text', 'contact', 'Oi, quero saber de Confeitaria à noite aqui em Manaus Centro. Pode me ligar às 16h30?', '[]'::jsonb),
-         ('msg-raf-2', 'conv-rafael-manaus', 'outbound', 'text', 'assistant', 'Oi, aqui é a Bella, assistente virtual do Instituto Mix. Na Unidade Manaus Centro há turma noturna de Confeitaria prevista para 25/01/2027, às segundas e quartas, das 18h30 às 21h30, com mensalidade de R$ 279,00. Enviei o pedido oficial de permissão de chamada aqui no WhatsApp e deixei seu retorno agendado para 16h30 no horário de Manaus.', '[{"id":"profissionalizante:confeitaria","url":"https://institutomix.com.br/confeitaria","offerId":"offer-manaus-confeitaria-noite"}]'::jsonb)`,
+         ('msg-raf-2', 'conv-rafael-manaus', 'outbound', 'text', 'assistant', 'Oi! Aqui é a Bella, do Instituto Mix. Na Unidade Manaus Centro há turma noturna de Confeitaria prevista para 25/01/2027, às segundas e quartas, das 18h30 às 21h30, com mensalidade de R$ 279,00. Enviei o pedido oficial de permissão de chamada aqui no WhatsApp e deixei seu retorno agendado para 16h30 no horário de Manaus.', '[{"id":"profissionalizante:confeitaria","url":"https://institutomix.com.br/confeitaria","offerId":"offer-manaus-confeitaria-noite"}]'::jsonb)`,
     );
 
     await tx.query(

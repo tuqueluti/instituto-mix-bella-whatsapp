@@ -1216,7 +1216,7 @@ export const App: React.FC = () => {
                         <div style={{ border: '1px solid var(--border-subtle)', borderRadius: 8, padding: 12 }}>
                           <strong>Identidade exclusiva ativa: Bella</strong>
                           <div style={{ fontSize: 12, color: 'var(--text-secondary)', margin: '4px 0 8px' }}>
-                            A Bella responde em texto, notas de áudio e chamadas nativas do WhatsApp como assistente virtual oficial do Instituto Mix.
+                            A Bella responde em texto, notas de áudio e chamadas nativas do WhatsApp de forma natural e contínua pelo Instituto Mix.
                           </div>
                           <span className="badge badge-ok">Bella · Identidade Oficial Fixa</span>
                         </div>

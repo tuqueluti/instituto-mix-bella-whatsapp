@@ -5,7 +5,6 @@ import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import { normalizePortugueseForTts } from '../src/voice/ptbr-g2p.js';
 import {
-  BELLA_INTONATION_SPECS,
   BRAZILIAN_ACCENT_SPECS,
   TEASER_REFERENCE_SPOTS,
   type BellaAccentId,
@@ -19,27 +18,42 @@ export function hashNormalizedSpeechKey(rawText: string): string {
 const CORE_STUDIO_PHRASES: Array<{ slug: string; text: string; accentId?: BellaAccentId }> = [
   {
     slug: 'audition_sample',
-    text: 'Oi, aqui é a Bella, assistente virtual do Instituto Mix em Criciúma e Nova Veneza. Posso consultar Tecmix, EJA, NR-10 ou Confeitaria por R$ 289,90.',
+    text: 'Oi! Aqui é a Bella, do Instituto Mix em Criciúma e Nova Veneza. Posso te explicar na hora os cursos profissionalizantes, Tecmix, EJA ou Confeitaria por R$ 289,90.',
     accentId: 'sul_litoral',
   },
   {
     slug: 'call_inbound_greeting',
-    text: 'Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?',
-    accentId: 'nacional',
+    text: 'Oi! Aqui é a Bella, do Instituto Mix. Como posso te ajudar?',
+    accentId: 'sul_litoral',
   },
   {
     slug: 'call_outbound_confeitaria',
-    text: 'Oi, aqui é a Bella, assistente virtual do Instituto Mix. Você pediu um retorno sobre o curso de Confeitaria. Pode falar agora?',
+    text: 'Oi! Aqui é a Bella, do Instituto Mix. Você pediu um retorno sobre o curso de Confeitaria. Pode falar agora?',
+    accentId: 'sul_litoral',
+  },
+  {
+    slug: 'preset_oi_tudo_bem',
+    text: 'Oi, tudo ótimo por aqui! Aqui é a Bella, do Instituto Mix. Me conta, qual curso ou área você tem vontade de conhecer hoje?',
     accentId: 'sul_litoral',
   },
   {
     slug: 'preset_confeitaria_first',
-    text: 'Oi, aqui é a Bella, assistente virtual do Instituto Mix. No curso de **Confeitaria**, você vê conteúdos como preparo de recheios, caldas e coberturas clássicas e comerciais e montagem de bolos decorados, doces finos e trufas para encomenda (referência nacional de 7 meses). Em qual cidade você quer estudar?',
+    text: 'Oi! Aqui é a Bella, do Instituto Mix. No curso de **Confeitaria**, você vê conteúdos como preparo de recheios, caldas e coberturas clássicas e comerciais e montagem de bolos decorados, doces finos e trufas para encomenda (referência nacional de 7 meses). Em qual cidade você quer estudar?',
     accentId: 'sul_litoral',
   },
   {
     slug: 'preset_confeitaria_mid',
     text: 'No curso de **Confeitaria**, você vê conteúdos como preparo de recheios, caldas e coberturas clássicas e comerciais e montagem de bolos decorados, doces finos e trufas para encomenda (referência nacional de 7 meses). Em qual cidade você quer estudar?',
+    accentId: 'sul_litoral',
+  },
+  {
+    slug: 'preset_comeco_do_zero_confeitaria',
+    text: 'Pode ficar super tranquila, o curso de **Confeitaria** foi pensado justamente pra quem está começando do zero! O instrutor acompanha passo a passo desde preparo de recheios, caldas e coberturas clássicas e comerciais até você pegar segurança total na prática. Em qual cidade você pretende estudar pra eu olhar as turmas pra você?',
+    accentId: 'sul_litoral',
+  },
+  {
+    slug: 'preset_aulas_praticas_confeitaria_criciuma',
+    text: 'Em **Confeitaria** você aprende colocando a mão na massa na modalidade presencial com prática em cozinha-escola, com apostila didática própria e prática direta em preparo de recheios, caldas e coberturas clássicas e comerciais e montagem de bolos decorados, doces finos e trufas para encomenda. Na primeira semana a escola já orienta tudo sobre o uso dos laboratórios e materiais de aula. Qual turno encaixa melhor na sua rotina: manhã, tarde ou noite?',
     accentId: 'sul_litoral',
   },
   {
@@ -64,7 +78,7 @@ const CORE_STUDIO_PHRASES: Array<{ slug: string; text: string; accentId?: BellaA
   },
   {
     slug: 'preset_valores_instituto_first',
-    text: 'Oi, aqui é a Bella, assistente virtual do Instituto Mix. Os seis valores oficiais do Instituto Mix são: Qualidade, Confiança, Comprometimento, Profissionalismo, Integridade e Sinergia. A declaração institucional completa está publicada em https://institutomix.com.br/a-empresa/. Você gostaria de conhecer algum curso específico?',
+    text: 'Oi! Aqui é a Bella, do Instituto Mix. Os seis valores oficiais do Instituto Mix são: Qualidade, Confiança, Comprometimento, Profissionalismo, Integridade e Sinergia. A declaração institucional completa está publicada em https://institutomix.com.br/a-empresa/. Você gostaria de conhecer algum curso específico?',
     accentId: 'nacional',
   },
   {
@@ -146,7 +160,7 @@ function loadGoogleApiKeySecurely(): string {
       ).trim();
       if (out) return out;
     } catch {
-      // ignore if unavailable
+      // ignore
     }
   }
   throw new Error('Chave GEMINI_API_KEY ausente no ambiente ou cofre DPAPI local.');
@@ -221,71 +235,55 @@ function writeRawPcm24kToWav(filePath: string, rawBytes: Buffer): void {
   fs.writeFileSync(filePath, Buffer.concat([header, pcm]));
 }
 
-async function callAoedeGeminiTts(
-  fullStylePrompt: string,
-  cleanSpokenText: string,
-  apiKey: string,
-): Promise<Buffer> {
-  // 1. Multi-model Aoede cascade: 2.5-flash-preview-tts -> 3.8-flash-tts -> 3.1-flash-tts-preview -> 3.8-flash-lite-tts
-  const candidates: Array<{ model: string; textPayload: string }> = [
-    { model: 'gemini-2.5-flash-preview-tts', textPayload: fullStylePrompt },
-    { model: 'gemini-3.8-flash-tts', textPayload: cleanSpokenText },
-    { model: 'gemini-3.1-flash-tts-preview', textPayload: cleanSpokenText },
-    { model: 'gemini-3.8-flash-lite-tts', textPayload: cleanSpokenText },
-  ];
-
-  let lastSafeErr = 'erro desconhecido';
-  for (const cand of candidates) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${cand.model}:generateContent?key=${apiKey}`;
-    const body = JSON.stringify({
-      contents: [{ parts: [{ text: cand.textPayload }] }],
-      generationConfig: {
-        responseModalities: ['AUDIO'],
-        speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: { voiceName: 'Aoede' },
-          },
+async function callSingleLockedAoedeModel(cleanSpokenText: string, apiKey: string): Promise<Buffer> {
+  // Strictly lock to gemini-3.8-flash-lite-tts with patient RPM retry so 100% of clips share ONE identical voice!
+  const model = 'gemini-3.8-flash-lite-tts';
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  const body = JSON.stringify({
+    contents: [{ parts: [{ text: cleanSpokenText }] }],
+    generationConfig: {
+      responseModalities: ['AUDIO'],
+      speechConfig: {
+        voiceConfig: {
+          prebuiltVoiceConfig: { voiceName: 'Aoede' },
         },
       },
-    });
+    },
+  });
 
-    const maxAttempts = cand.model === 'gemini-3.8-flash-lite-tts' ? 4 : 1;
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      try {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body,
-        });
-        if (!res.ok) {
-          const status = res.status;
-          lastSafeErr = `HTTP ${status} em ${cand.model}`;
-          if (status === 429 && maxAttempts === 1) {
-            break; // Immediately cascade to next Aoede model!
-          }
-          if (status === 429 || status >= 500) {
-            await new Promise((r) => setTimeout(r, 3000 + attempt * 3000));
-            continue;
-          }
-          break;
-        }
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const json = (await res.json()) as any;
-        const b64: string | undefined = json?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-        if (!b64) {
-          lastSafeErr = `Resposta sem inlineData em ${cand.model}`;
+  let lastSafeErr = 'erro desconhecido';
+  for (let attempt = 0; attempt < 8; attempt++) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+      });
+      if (!res.ok) {
+        const status = res.status;
+        lastSafeErr = `HTTP ${status} em ${model}`;
+        if (status === 429 || status >= 500) {
+          const waitMs = 6500 + attempt * 5500;
+          await new Promise((r) => setTimeout(r, waitMs));
           continue;
         }
-        return Buffer.from(b64, 'base64');
-      } catch (err) {
-        lastSafeErr = (err instanceof Error ? err.message : String(err)).split('?key=')[0]!;
-        if (attempt < maxAttempts - 1) {
-          await new Promise((r) => setTimeout(r, 3000 + attempt * 3000));
-        }
+        break;
       }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const json = (await res.json()) as any;
+      const b64: string | undefined = json?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+      if (!b64) {
+        lastSafeErr = `Resposta sem inlineData em ${model}`;
+        await new Promise((r) => setTimeout(r, 4000));
+        continue;
+      }
+      return Buffer.from(b64, 'base64');
+    } catch (err) {
+      lastSafeErr = (err instanceof Error ? err.message : String(err)).split('?key=')[0]!;
+      await new Promise((r) => setTimeout(r, 4000 + attempt * 4000));
     }
   }
-  throw new Error(`Falha ao sintetizar Aoede: ${lastSafeErr}`);
+  throw new Error(`Falha ao sintetizar Aoede consistente: ${lastSafeErr}`);
 }
 
 async function buildVoicePack() {
@@ -297,7 +295,14 @@ async function buildVoicePack() {
   fs.mkdirSync(audioOutDir, { recursive: true });
   fs.mkdirSync(cacheVoicesDir, { recursive: true });
 
-  // 1. Update Browser WASM Fallback Vectors incorporating af_aoede + pf_dora!
+  // Clean up old multi-greeting files that caused voice variation across units
+  for (const existing of fs.readdirSync(audioOutDir)) {
+    if (existing.startsWith('greeting_') && existing.endsWith('.mp3')) {
+      fs.unlinkSync(path.join(audioOutDir, existing));
+    }
+  }
+
+  // 1. Offline Browser WASM Fallback Vectors
   const baseNames = ['pf_dora', 'af_aoede', 'af_heart', 'af_bella'] as const;
   const hfBase = 'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/voices';
   for (const vn of baseNames) {
@@ -309,23 +314,17 @@ async function buildVoicePack() {
     af_heart: loadVoiceBin(path.join(cacheVoicesDir, 'af_heart.bin')),
     af_bella: loadVoiceBin(path.join(cacheVoicesDir, 'af_bella.bin')),
   };
-  const aoedeWarm = blendDisentangled(
+  const aoedeLocked = blendDisentangled(
     [v.pf_dora, v.af_aoede, v.af_heart],
-    [0.62, 0.28, 0.10],
-    [0.45, 0.42, 0.13],
+    [0.64, 0.28, 0.08],
+    [0.44, 0.44, 0.12],
   );
-  const aoedeBright = blendDisentangled(
-    [v.pf_dora, v.af_aoede, v.af_bella],
-    [0.65, 0.27, 0.08],
-    [0.42, 0.46, 0.12],
-  );
-  fs.writeFileSync(path.join(voicesOutDir, 'bella_signature.bin'), Buffer.from(aoedeWarm.buffer));
-  fs.writeFileSync(path.join(voicesOutDir, 'bella_studio_hd.bin'), Buffer.from(aoedeBright.buffer));
-  console.log('[OK] Vetores fallback WebGPU/WASM atualizados com af_aoede + pf_dora.');
+  // Both fallback slots share the exact same vector so offline worker never changes timbre either!
+  fs.writeFileSync(path.join(voicesOutDir, 'bella_signature.bin'), Buffer.from(aoedeLocked.buffer));
+  fs.writeFileSync(path.join(voicesOutDir, 'bella_studio_hd.bin'), Buffer.from(aoedeLocked.buffer));
 
-  // 2. Render full 48 kHz / 128 kbps studio pack with REAL Aoede (Passo de Torres, Posse & Ouro Branco engine!)
+  // 2. Render 48 kHz / 128 kbps studio pack with ONE single locked Aoede model
   const apiKey = loadGoogleApiKeySecurely();
-  const teaserIntonation = BELLA_INTONATION_SPECS.teaser_inauguracao;
 
   interface RenderJob {
     slug: string;
@@ -335,15 +334,19 @@ async function buildVoicePack() {
   }
 
   const jobs: RenderJob[] = [];
+  const inboundGreetingText = 'Oi! Aqui é a Bella, do Instituto Mix. Como posso te ajudar?';
+  const greetingHash = hashNormalizedSpeechKey(inboundGreetingText);
+  const allAccentGreetingKeys = Object.keys(BRAZILIAN_ACCENT_SPECS).map((acc) => `${acc}::${greetingHash}`);
 
   for (const item of CORE_STUDIO_PHRASES) {
     const h = hashNormalizedSpeechKey(item.text);
     const acc = item.accentId ?? 'nacional';
+    const extraKeys = item.slug === 'call_inbound_greeting' ? allAccentGreetingKeys : [];
     jobs.push({
       slug: item.slug,
       rawText: item.text,
       accentId: acc,
-      manifestKeys: [h, `${acc}::${h}`, `nacional::${h}`],
+      manifestKeys: Array.from(new Set([h, `${acc}::${h}`, `nacional::${h}`, ...extraKeys])),
     });
   }
 
@@ -357,9 +360,6 @@ async function buildVoicePack() {
     });
   }
 
-  const inboundGreetingText = 'Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?';
-  const greetingHash = hashNormalizedSpeechKey(inboundGreetingText);
-
   for (const spec of Object.values(BRAZILIAN_ACCENT_SPECS)) {
     const showHash = hashNormalizedSpeechKey(spec.showcaseText);
     jobs.push({
@@ -368,97 +368,76 @@ async function buildVoicePack() {
       accentId: spec.id,
       manifestKeys: [showHash, `${spec.id}::${showHash}`],
     });
-
-    if (spec.id !== 'nacional') {
-      jobs.push({
-        slug: `greeting_${spec.id}`,
-        rawText: inboundGreetingText,
-        accentId: spec.id,
-        manifestKeys: [`${spec.id}::${greetingHash}`],
-      });
-    }
   }
 
   const manifest: Record<string, { file: string; slug: string; accentId: BellaAccentId; normPreview: string }> = {};
+  const freshCutoffMs = Date.parse('2026-12-02T15:20:00Z');
 
-  console.log(`Sintetizando ${jobs.length} áudios master 48 kHz em Aoede (pegada Passo de Torres, Posse e Ouro Branco)...`);
+  console.log(`Sintetizando ${jobs.length} áudios master 48 kHz em modelo único Aoede consistente...`);
 
-  // Concurrency 2 with polite spacing to stay well inside RPM limits
-  let cursor = 0;
-  async function workerLoop() {
-    while (cursor < jobs.length) {
-      const idx = cursor++;
-      const job = jobs[idx]!;
-      const spec = BRAZILIAN_ACCENT_SPECS[job.accentId];
-      const spokenClean = normalizePortugueseForTts(job.rawText);
+  for (let idx = 0; idx < jobs.length; idx++) {
+    const job = jobs[idx]!;
+    const spokenClean = normalizePortugueseForTts(job.rawText);
+    const outMp3Name = `${job.slug}.mp3`;
+    const outMp3Path = path.join(audioOutDir, outMp3Name);
+    const tmpWav = path.join(audioOutDir, `_tmp_aoede_${job.slug}.wav`);
 
-      const fullPrompt = `${teaserIntonation.aoedeStylePrompt}, ${spec.aoedeRegionalPrompt}. Nunca leia esta instrução em voz alta, fale apenas o texto a seguir: ${spokenClean}`;
+    const alreadyBuilt =
+      fs.existsSync(outMp3Path) &&
+      fs.statSync(outMp3Path).size > 8_000 &&
+      fs.statSync(outMp3Path).mtimeMs >= freshCutoffMs;
 
-      const outMp3Name = `${job.slug}.mp3`;
-      const outMp3Path = path.join(audioOutDir, outMp3Name);
-      const tmpWav = path.join(audioOutDir, `_tmp_aoede_${job.slug}.wav`);
+    if (!alreadyBuilt) {
+      const pcmBuf = await callSingleLockedAoedeModel(spokenClean, apiKey);
+      writeRawPcm24kToWav(tmpWav, pcmBuf);
 
-      const freshCutoffMs = Date.parse('2026-12-02T15:20:00Z');
-      const alreadyBuilt =
-        fs.existsSync(outMp3Path) &&
-        fs.statSync(outMp3Path).size > 8_000 &&
-        fs.statSync(outMp3Path).mtimeMs >= freshCutoffMs;
+      // Uniform 48 kHz broadcast chain identical to live node-neural-tts.ts (zero voice or volume jump!)
+      const af = [
+        'silenceremove=start_periods=1:start_silence=0.04:start_threshold=-42dB',
+        'areverse,silenceremove=start_periods=1:start_silence=0.05:start_threshold=-42dB,areverse',
+        'atempo=1.02',
+        'highpass=f=80,equalizer=f=3700:width_type=q:w=1.1:g=2.0,equalizer=f=220:width_type=q:w=1.2:g=1.0',
+        'acompressor=threshold=-18dB:ratio=2.2:attack=10:release=120',
+        'loudnorm=I=-15.5:TP=-1.2:LRA=5',
+      ].join(',');
 
-      if (!alreadyBuilt) {
-        const pcmBuf = await callAoedeGeminiTts(fullPrompt, spokenClean, apiKey);
-        writeRawPcm24kToWav(tmpWav, pcmBuf);
-
-        // Exact Passo de Torres / Posse / Ouro Branco broadcast polish chain @ 48 kHz!
-        const tempo = Number((spec.baseSpeed * 1.01).toFixed(3));
-        const af = [
-          'silenceremove=start_periods=1:start_silence=0.04:start_threshold=-42dB',
-          'areverse,silenceremove=start_periods=1:start_silence=0.05:start_threshold=-42dB,areverse',
-          `atempo=${tempo}`,
-          `highpass=f=80,equalizer=f=3700:width_type=q:w=1.1:g=${spec.eqAirDb},equalizer=f=220:width_type=q:w=1.2:g=${spec.eqWarmthDb}`,
-          'acompressor=threshold=-18dB:ratio=2.4:attack=10:release=120',
-          'loudnorm=I=-15.5:TP=-1.2:LRA=5',
-        ].join(',');
-
-        execFileSync('ffmpeg', [
-          '-y',
-          '-hide_banner',
-          '-loglevel',
-          'error',
-          '-i',
-          tmpWav,
-          '-af',
-          af,
-          '-ar',
-          '48000',
-          '-ac',
-          '1',
-          '-c:a',
-          'libmp3lame',
-          '-b:a',
-          '128k',
-          outMp3Path,
-        ]);
-        fs.unlinkSync(tmpWav);
-      }
-
-      const entry = {
-        file: `audio/bella/${outMp3Name}`,
-        slug: job.slug,
-        accentId: job.accentId,
-        normPreview: spokenClean.slice(0, 80),
-      };
-      for (const mk of job.manifestKeys) {
-        manifest[mk] = entry;
-      }
-      console.log(`[${idx + 1}/${jobs.length}] ${alreadyBuilt ? 'CACHED' : 'OK'} ${job.slug} (${job.accentId}) -> ${outMp3Name}`);
-      if (!alreadyBuilt) await new Promise((r) => setTimeout(r, 1200));
+      execFileSync('ffmpeg', [
+        '-y',
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-i',
+        tmpWav,
+        '-af',
+        af,
+        '-ar',
+        '48000',
+        '-ac',
+        '1',
+        '-c:a',
+        'libmp3lame',
+        '-b:a',
+        '128k',
+        outMp3Path,
+      ]);
+      fs.unlinkSync(tmpWav);
     }
+
+    const entry = {
+      file: `audio/bella/${outMp3Name}`,
+      slug: job.slug,
+      accentId: job.accentId,
+      normPreview: spokenClean.slice(0, 80),
+    };
+    for (const mk of job.manifestKeys) {
+      manifest[mk] = entry;
+    }
+    console.log(`[${idx + 1}/${jobs.length}] ${alreadyBuilt ? 'CACHED' : 'OK'} ${job.slug} -> ${outMp3Name}`);
+    if (!alreadyBuilt) await new Promise((r) => setTimeout(r, 3800));
   }
 
-  await workerLoop();
-
   fs.writeFileSync(path.join(audioOutDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
-  console.log(`Manifest gravado com ${Object.keys(manifest).length} chaves mapeadas em Aoede 48 kHz.`);
+  console.log(`Manifest gravado com ${Object.keys(manifest).length} chaves em modelo Aoede único 48 kHz.`);
 }
 
 buildVoicePack().catch((err) => {

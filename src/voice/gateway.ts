@@ -177,8 +177,8 @@ export async function startVoiceGatewayServer(
 
           const greeting =
             direction === 'inbound'
-              ? `${recPrefix}Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?`
-              : `${recPrefix}Oi, aqui é a Bella, assistente virtual do Instituto Mix. ${callbackPurpose ? `Você pediu um retorno sobre ${callbackPurpose}. ` : ''}Pode falar agora?`;
+              ? `${recPrefix}Oi! Aqui é a Bella, do Instituto Mix. Como posso te ajudar?`
+              : `${recPrefix}Oi! Aqui é a Bella, do Instituto Mix. ${callbackPurpose ? `Você pediu um retorno sobre ${callbackPurpose}. ` : ''}Pode falar agora?`;
 
           currentSession = {
             sessionId: `vs-${crypto.randomUUID().slice(0, 8)}`,
@@ -244,6 +244,7 @@ export async function startVoiceGatewayServer(
             modality: 'voice_call_turn',
             text: userTranscript,
             callId: currentSession.callId,
+            interactiveHumanMode: true,
           });
           const dbToolMs = Math.max(9, Date.now() - dbStart);
 
