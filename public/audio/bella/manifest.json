@@ -1,0 +1,82 @@
+{
+  "3c6bae3f54917a": {
+    "file": "audio/bella/audition_sample.mp3",
+    "slug": "audition_sample",
+    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix em Criciúma e Nova Venez"
+  },
+  "8b2c54152d5d04": {
+    "file": "audio/bella/call_inbound_greeting.mp3",
+    "slug": "call_inbound_greeting",
+    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Como posso te ajudar?"
+  },
+  "917fc688c18fe7": {
+    "file": "audio/bella/call_outbound_confeitaria.mp3",
+    "slug": "call_outbound_confeitaria",
+    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Você pediu um retorno s"
+  },
+  "a8d2d193b42788": {
+    "file": "audio/bella/preset_confeitaria_first.mp3",
+    "slug": "preset_confeitaria_first",
+    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. No curso de Confeitaria"
+  },
+  "382a8c42d7a765": {
+    "file": "audio/bella/preset_confeitaria_mid.mp3",
+    "slug": "preset_confeitaria_mid",
+    "normPreview": "No curso de Confeitaria, você vê conteúdos como preparo de recheios, caldas e co"
+  },
+  "459395684d0fb9": {
+    "file": "audio/bella/preset_compare_panificacao_criciuma.mp3",
+    "slug": "preset_compare_panificacao_criciuma",
+    "normPreview": "Boa escolha para comparar! Enquanto Confeitaria foca em preparo de recheios, cal"
+  },
+  "07f6566cb41e21": {
+    "file": "audio/bella/preset_valores_instituto_first.mp3",
+    "slug": "preset_valores_instituto_first",
+    "normPreview": "Oi, aqui é a Bella, assistente virtual do Instituto Mix. Os seis valores oficiai"
+  },
+  "08175a3778b8b5": {
+    "file": "audio/bella/preset_valores_instituto_mid.mp3",
+    "slug": "preset_valores_instituto_mid",
+    "normPreview": "Os seis valores oficiais do Instituto Mix são: Qualidade, Confiança, Comprometim"
+  },
+  "9370ee7cebfc28": {
+    "file": "audio/bella/preset_qual_valor_sem_curso.mp3",
+    "slug": "preset_qual_valor_sem_curso",
+    "normPreview": "Os valores, turnos e datas de início variam conforme o curso e a unidade. Qual c"
+  },
+  "beedaf49e32ea5": {
+    "file": "audio/bella/preset_sql_banco_dados_mid.mp3",
+    "slug": "preset_sql_banco_dados_mid",
+    "normPreview": "No curso de Banco de Dados na graduação do Centro Universitário í êmi, você vê c"
+  },
+  "69afd9a7f55c6f": {
+    "file": "audio/bella/preset_bargein_confeitaria_noite.mp3",
+    "slug": "preset_bargein_confeitaria_noite",
+    "normPreview": "Para o turno da noite, a Instituto Mix Criciúma , Centro ainda não tem grade loc"
+  },
+  "ccf05fb7803c7b": {
+    "file": "audio/bella/preset_bargein_panificacao_noite.mp3",
+    "slug": "preset_bargein_panificacao_noite",
+    "normPreview": "Na Instituto Mix Criciúma , Centro (Rua Coronel Pedro Benedet, duzentos e dez, C"
+  },
+  "38fb0c15f12579": {
+    "file": "audio/bella/preset_quero_pessoa_chat.mp3",
+    "slug": "preset_quero_pessoa_chat",
+    "normPreview": "Já passei seu atendimento para a equipe da unidade com o resumo do que você prec"
+  },
+  "c403803c4f83d5": {
+    "file": "audio/bella/preset_quero_pessoa_voz.mp3",
+    "slug": "preset_quero_pessoa_voz",
+    "normPreview": "Já encaminhei seu atendimento com o resumo completo para a equipe da unidade. Co"
+  },
+  "c0e6805734a083": {
+    "file": "audio/bella/preset_nao_me_ligue.mp3",
+    "slug": "preset_nao_me_ligue",
+    "normPreview": "Pronto, já registrei sua preferência para não fazermos ligações para este número"
+  },
+  "7a207c65d7bf68": {
+    "file": "audio/bella/call_agora_nao.mp3",
+    "slug": "call_agora_nao",
+    "normPreview": "Sem problema, obrigada por atender. Vou encerrar a ligação agora para não atrapa"
+  }
+}

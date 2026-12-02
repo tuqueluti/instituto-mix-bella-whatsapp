@@ -13,12 +13,14 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "voice:build": "tsx scripts/build-bella-voice-pack.ts",
     "demo:first-attendance": "tsx scripts/reproduce-first-attendance.ts",
     "catalog:sync": "tsx scripts/sync-catalog.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.2.17",
     "express": "^4.21.2",
+    "kokoro-js": "^1.2.1",
     "lucide-react": "^0.475.0",
     "pg": "^8.13.3",
     "react": "^19.0.0",

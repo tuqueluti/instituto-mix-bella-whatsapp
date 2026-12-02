@@ -22,6 +22,7 @@ import {
 } from '../services/permissions-and-queue.js';
 import { handleConversationTurn } from '../services/attendant-engine.js';
 import { evaluateAndApplyBargeIn, getGeminiLiveAdapterStatus } from '../voice/gateway.js';
+import { synthesizeBellaNeuralWav } from '../voice/node-neural-tts.js';
 
 export interface AuthenticatedOperator {
   id: string;
@@ -842,6 +843,25 @@ export function createApiApp(
       ],
     );
     res.json({ ok: true });
+  });
+
+  // --- SÍNTESE NEURAL LOCAL DA BELLA (KOKORO-82M PT-BR · ZERO API KEY) ---
+  app.post('/api/voice/tts', async (req, res) => {
+    try {
+      const text = String(req.body?.text ?? '').trim();
+      if (!text) {
+        res.status(400).json({ error: 'Texto vazio para síntese de voz.' });
+        return;
+      }
+      const wavBuffer = await synthesizeBellaNeuralWav(text);
+      res.setHeader('Content-Type', 'audio/wav');
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+      res.status(200).send(wavBuffer);
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Falha na síntese neural local da Bella.',
+      });
+    }
   });
 
   // --- SIMULADOR INTERATIVO WHATSAPP (TEXTO, ÁUDIO ASSÍNCRONO, PERMISSÃO E BARGE-IN) ---
