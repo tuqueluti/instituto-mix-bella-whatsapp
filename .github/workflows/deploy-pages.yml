@@ -21,6 +21,9 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    env:
+      ONNXRUNTIME_NODE_INSTALL_CUDA: "skip"
+      SHARP_IGNORE_GLOBAL_LIBVIPS: "1"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -31,7 +34,7 @@ jobs:
           node-version: "22"
 
       - name: Install dependencies
-        run: rm -f package-lock.json && npm install --no-audit --no-fund
+        run: rm -f package-lock.json && npm install --onnxruntime-node-install-cuda=skip --no-audit --no-fund
 
       - name: Run TypeScript & 13 Homologation Tests
         run: |
