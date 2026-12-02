@@ -24,6 +24,9 @@ describe('Bella Neural Voice Engine · Sotaques Regionais do Brasil e Sandhi Con
       expect(specs.length).toBeGreaterThanOrEqual(1);
     }
     expect(inferAccentFromUnit('bnum-criciuma', 'Criciúma')).toBe('sul_litoral');
+    expect(inferAccentFromUnit('unit-passo', 'Passo de Torres')).toBe('sul_litoral');
+    expect(inferAccentFromUnit('unit-posse', 'Posse')).toBe('centro_oeste');
+    expect(inferAccentFromUnit('unit-ouro-branco', 'Ouro Branco')).toBe('sudeste_mg');
     expect(inferAccentFromUnit('bnum-manaus-centro', 'Manaus')).toBe('norte_manaus');
     expect(inferAccentFromUnit('unit-sp', 'São Paulo')).toBe('sudeste_sp');
     expect(inferAccentFromUnit('unit-rj', 'Rio de Janeiro')).toBe('sudeste_rj');

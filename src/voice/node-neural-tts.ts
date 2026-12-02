@@ -1,11 +1,16 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { StyleTextToSpeech2Model, AutoTokenizer, Tensor } from '@huggingface/transformers';
 import { normalizePortugueseForTts, textToKokoroPtBrIpa } from './ptbr-g2p.js';
 import {
+  BELLA_INTONATION_SPECS,
   BRAZILIAN_ACCENT_SPECS,
   DEFAULT_BELLA_VOICE_SETTINGS,
   type BellaAccentId,
+  type BellaIntonationId,
   type BellaVoiceSettings,
 } from './brazilian-accents.js';
 
@@ -20,7 +25,139 @@ interface LoadedKokoroEngine {
 }
 
 let enginePromise: Promise<LoadedKokoroEngine> | null = null;
+let cachedGoogleKey: string | null | undefined = undefined;
 const memoryAudioCache = new Map<string, Buffer>();
+
+function resolveLocalGoogleKeyOnce(): string | null {
+  if (cachedGoogleKey !== undefined) return cachedGoogleKey;
+  if (process.env.GEMINI_API_KEY?.trim()) {
+    cachedGoogleKey = process.env.GEMINI_API_KEY.trim();
+    return cachedGoogleKey;
+  }
+  const vaultScript = 'C:/Users/lutip/.gemini/config/skills/foca-tagarela/scripts';
+  if (fs.existsSync(vaultScript)) {
+    try {
+      const out = execFileSync(
+        'python',
+        [
+          '-c',
+          `import sys; sys.path.insert(0, r"${vaultScript}"); from configurar_chave_api import load_api_key; print(load_api_key("google") or "")`,
+        ],
+        { encoding: 'utf8', timeout: 5000 },
+      ).trim();
+      cachedGoogleKey = out || null;
+      return cachedGoogleKey;
+    } catch {
+      cachedGoogleKey = null;
+      return null;
+    }
+  }
+  cachedGoogleKey = null;
+  return null;
+}
+
+async function trySynthesizeAoedeTeaserWav(
+  spokenClean: string,
+  accentId: BellaAccentId,
+  intonationId: BellaIntonationId,
+  userSpeed: number,
+  apiKey: string,
+): Promise<Buffer | null> {
+  try {
+    const spec = BRAZILIAN_ACCENT_SPECS[accentId];
+    const inton = BELLA_INTONATION_SPECS[intonationId];
+    const promptText = `${inton.aoedeStylePrompt}, ${spec.aoedeRegionalPrompt}. Nunca leia esta instrução em voz alta, fale apenas o texto a seguir: ${spokenClean}`;
+
+    let b64: string | undefined;
+    for (const cand of [
+      { model: 'gemini-2.5-flash-preview-tts', payload: promptText },
+      { model: 'gemini-3.8-flash-tts', payload: spokenClean },
+      { model: 'gemini-3.1-flash-tts-preview', payload: spokenClean },
+      { model: 'gemini-3.8-flash-lite-tts', payload: spokenClean },
+    ]) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${cand.model}:generateContent?key=${apiKey}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: cand.payload }] }],
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName: 'Aoede' },
+              },
+            },
+          },
+        }),
+      });
+      if (res.ok) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const json = (await res.json()) as any;
+        b64 = json?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+        if (b64) break;
+      }
+    }
+    if (!b64) return null;
+
+    const rawBytes = Buffer.from(b64, 'base64');
+    const pcm = rawBytes.subarray(0, 4).toString('ascii') === 'RIFF' ? rawBytes.subarray(44) : rawBytes;
+
+    const id = crypto.randomUUID().slice(0, 8);
+    const tmpIn = path.join(os.tmpdir(), `bella_aoede_in_${id}.wav`);
+    const tmpOut = path.join(os.tmpdir(), `bella_aoede_out_${id}.wav`);
+
+    const header = Buffer.alloc(44);
+    header.write('RIFF', 0);
+    header.writeUInt32LE(36 + pcm.length, 4);
+    header.write('WAVE', 8);
+    header.write('fmt ', 12);
+    header.writeUInt32LE(16, 16);
+    header.writeUInt16LE(1, 20);
+    header.writeUInt16LE(1, 22);
+    header.writeUInt32LE(24000, 24);
+    header.writeUInt32LE(48000, 28);
+    header.writeUInt16LE(2, 32);
+    header.writeUInt16LE(16, 34);
+    header.write('data', 36);
+    header.writeUInt32LE(pcm.length, 40);
+    fs.writeFileSync(tmpIn, Buffer.concat([header, pcm]));
+
+    const tempo = Math.max(0.85, Math.min(1.2, Number((inton.tempoMultiplier * userSpeed).toFixed(3))));
+    const af = [
+      'silenceremove=start_periods=1:start_silence=0.04:start_threshold=-42dB',
+      'areverse,silenceremove=start_periods=1:start_silence=0.05:start_threshold=-42dB,areverse',
+      `atempo=${tempo}`,
+      `highpass=f=80,equalizer=f=3700:width_type=q:w=1.1:g=${spec.eqAirDb},equalizer=f=220:width_type=q:w=1.2:g=${spec.eqWarmthDb}`,
+      'acompressor=threshold=-18dB:ratio=2.4:attack=10:release=120',
+      'loudnorm=I=-15.5:TP=-1.2:LRA=5',
+    ].join(',');
+
+    execFileSync('ffmpeg', [
+      '-y',
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-i',
+      tmpIn,
+      '-af',
+      af,
+      '-ar',
+      '48000',
+      '-ac',
+      '1',
+      '-c:a',
+      'pcm_s16le',
+      tmpOut,
+    ]);
+    const polishedWav = fs.readFileSync(tmpOut);
+    fs.unlinkSync(tmpIn);
+    fs.unlinkSync(tmpOut);
+    return polishedWav;
+  } catch {
+    return null;
+  }
+}
 
 function morphVoiceSlice(
   studioHd: Float32Array,
@@ -141,6 +278,11 @@ export async function synthesizeBellaNeuralWav(
     partialSettings?.accentId && BRAZILIAN_ACCENT_SPECS[partialSettings.accentId]
       ? partialSettings.accentId
       : DEFAULT_BELLA_VOICE_SETTINGS.accentId;
+  const intonationId: BellaIntonationId =
+    partialSettings?.intonationId && BELLA_INTONATION_SPECS[partialSettings.intonationId]
+      ? partialSettings.intonationId
+      : DEFAULT_BELLA_VOICE_SETTINGS.intonationId;
+
   const spec = BRAZILIAN_ACCENT_SPECS[accentId];
   const intensity = Math.max(0, Math.min(100, Number(partialSettings?.intensity ?? DEFAULT_BELLA_VOICE_SETTINGS.intensity)));
   const warmth01 = Math.max(0, Math.min(1, Number(partialSettings?.warmth ?? spec.defaultWarmthWeight * 100) / 100));
@@ -148,15 +290,31 @@ export async function synthesizeBellaNeuralWav(
     0,
     Math.min(1, Number(partialSettings?.expressiveness ?? spec.defaultProsodyWeight * 100) / 100),
   );
-  const userSpeed = Math.max(0.82, Math.min(1.20, Number(partialSettings?.speed ?? 1.0)));
+  const userSpeed = Math.max(0.82, Math.min(1.2, Number(partialSettings?.speed ?? 1.0)));
   const finalSpeed = Number((spec.baseSpeed * userSpeed).toFixed(3));
+  const spokenClean = normalizePortugueseForTts(rawText);
 
-  const normKey = `${accentId}|${intensity}|${warmth01.toFixed(2)}|${prosody01.toFixed(2)}|${finalSpeed}|${normalizePortugueseForTts(rawText).toLowerCase()}`;
+  const normKey = `${accentId}|${intonationId}|${intensity}|${warmth01.toFixed(2)}|${prosody01.toFixed(2)}|${finalSpeed}|${spokenClean.toLowerCase()}`;
   const cached = memoryAudioCache.get(normKey);
   if (cached) return cached;
 
+  // Prefer live Aoede Teaser Engine (exact Passo de Torres, Posse & Ouro Branco voice) when local vault key is present!
+  const localKey = resolveLocalGoogleKeyOnce();
+  if (localKey) {
+    const aoedeWav = await trySynthesizeAoedeTeaserWav(spokenClean, accentId, intonationId, userSpeed, localKey);
+    if (aoedeWav) {
+      if (memoryAudioCache.size > 160) {
+        const firstKey = memoryAudioCache.keys().next().value;
+        if (firstKey) memoryAudioCache.delete(firstKey);
+      }
+      memoryAudioCache.set(normKey, aoedeWav);
+      return aoedeWav;
+    }
+  }
+
+  // Offline fallback: af_aoede + pf_dora Kokoro-82M
   const eng = await getNodeKokoroEngine();
-  const sentences = normalizePortugueseForTts(rawText)
+  const sentences = spokenClean
     .split(/(?<=[.!?])\s+/)
     .map((s) => s.trim())
     .filter(Boolean);

@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Volume2, Square, Sliders, MapPin, Sparkles, RotateCcw } from 'lucide-react';
+import { Volume2, Square, Sliders, MapPin, Sparkles, RotateCcw, Radio } from 'lucide-react';
 import {
+  BELLA_INTONATION_SPECS,
   BRAZILIAN_ACCENT_SPECS,
   DEFAULT_BELLA_VOICE_SETTINGS,
   MACRO_REGIONS_ORDER,
+  TEASER_REFERENCE_SPOTS,
   type BellaAccentId,
+  type BellaIntonationId,
   type BellaVoiceSettings,
   type MacroRegionBrazil,
 } from '../voice/brazilian-accents.js';
@@ -41,6 +44,8 @@ export const BellaAccentStudio: React.FC<BellaAccentStudioProps> = ({ blindVoice
   }, []);
 
   const activeSpec = BRAZILIAN_ACCENT_SPECS[settings.accentId] ?? BRAZILIAN_ACCENT_SPECS.nacional;
+  const activeIntonation =
+    BELLA_INTONATION_SPECS[settings.intonationId] ?? BELLA_INTONATION_SPECS.teaser_inauguracao;
 
   const visibleSpecs = useMemo(() => {
     const all = Object.values(BRAZILIAN_ACCENT_SPECS);
@@ -82,19 +87,18 @@ export const BellaAccentStudio: React.FC<BellaAccentStudioProps> = ({ blindVoice
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <h2 style={{ margin: 0, fontSize: 15.5 }}>
-              Estúdio Neural da Bella &amp; Ajustador de Sotaques Regionais do Brasil
+              Voz Oficial Bella Aoede 48 kHz (Pegada Teasers Passo de Torres · Posse · Ouro Branco)
             </h2>
             <span className="badge badge-ok">
-              <Sparkles size={11} /> Earshot p_real 0.98 (pico 0.99 · z +5.76)
+              <Sparkles size={11} /> Aoede 48 kHz · Earshot z +7.86 · p_real 0.97
             </span>
             <span className="mono badge badge-neutral">{activeSpec.bcp47Lect}</span>
           </div>
           <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 4 }}>
-            Síntese neural <span className="mono">Kokoro-82M v1.0</span> 100% sem API paga, com tensores{' '}
-            <span className="mono">256-D</span> desacoplados (<span className="mono">128-D</span> timbre vocal +{' '}
-            <span className="mono">128-D</span> prosódia), sandhi entre palavras e regras dialetais auditadas pela Foca
-            Detetive (<span className="mono">orthography2ipa</span>, <span className="mono">ALiB</span> e{' '}
-            <span className="mono">NURC/CORAA</span>).
+            Mesma voz (<span className="mono">Aoede</span>), sorriso aberto na voz, brilho de estúdio em{' '}
+            <span className="mono">3,7 kHz (+2,2 dB)</span> e compressor broadcast <span className="mono">2.4:1</span>{' '}
+            dos vídeos de inauguração das escolas de <strong>Passo de Torres/SC</strong>, <strong>Posse/GO</strong> e{' '}
+            <strong>Ouro Branco/MG</strong>, com ajustador das 5 regiões do Brasil.
           </div>
         </div>
 
@@ -111,7 +115,7 @@ export const BellaAccentStudio: React.FC<BellaAccentStudioProps> = ({ blindVoice
               borderRadius: 999,
               cursor: 'pointer',
             }}
-            title="Ajusta o sotaque automaticamente ao alternar entre unidades de Santa Catarina e Manaus"
+            title="Ajusta o sotaque automaticamente conforme a cidade da unidade selecionada"
           >
             <input
               type="checkbox"
@@ -127,11 +131,100 @@ export const BellaAccentStudio: React.FC<BellaAccentStudioProps> = ({ blindVoice
               const reset = updateBellaVoiceSettings(DEFAULT_BELLA_VOICE_SETTINGS);
               setCustomPhrase(BRAZILIAN_ACCENT_SPECS[reset.accentId].showcaseText);
             }}
-            title="Restaurar calibração padrão de estúdio"
+            title="Restaurar calibração oficial dos teasers"
           >
-            <RotateCcw size={13} /> Padrão
+            <RotateCcw size={13} /> Padrão Teaser
           </button>
         </div>
+      </div>
+
+      {/* Reference Spots Bar: Passo de Torres, Posse & Ouro Branco */}
+      <div
+        style={{
+          background: 'var(--brand-im-soft)',
+          border: '1px solid var(--brand-im-border)',
+          borderRadius: 10,
+          padding: '10px 12px',
+          marginBottom: 14,
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 10,
+            flexWrap: 'wrap',
+            marginBottom: 8,
+          }}
+        >
+          <strong style={{ fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <Radio size={14} color="var(--brand-im)" /> Ouvir Referência Direta dos Teasers de Inauguração:
+          </strong>
+          <span style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+            Clique para ouvir e ativar a pegada exata de cada escola
+          </span>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {TEASER_REFERENCE_SPOTS.map((spot) => (
+            <button
+              key={spot.slug}
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                const updated = updateBellaVoiceSettings({
+                  accentId: spot.accentId,
+                  intonationId: 'teaser_inauguracao',
+                  autoFollowUnit: false,
+                });
+                setCustomPhrase(spot.text);
+                speakBellaNeural(spot.text, updated).catch(() => undefined);
+              }}
+            >
+              <Volume2 size={13} /> Pegada {spot.cityBadge}
+            </button>
+          ))}
+          <button type="button" className="btn btn-sm" disabled={!speaking} onClick={() => stopBellaAudio()}>
+            <Square size={12} /> Parar
+          </button>
+        </div>
+      </div>
+
+      {/* Intonation / Pegada Selector */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
+          gap: 8,
+          marginBottom: 14,
+        }}
+      >
+        {(Object.values(BELLA_INTONATION_SPECS) as Array<(typeof BELLA_INTONATION_SPECS)[BellaIntonationId]>).map(
+          (inton) => {
+            const active = inton.id === settings.intonationId;
+            return (
+              <button
+                key={inton.id}
+                type="button"
+                onClick={() => updateBellaVoiceSettings({ intonationId: inton.id })}
+                style={{
+                  textAlign: 'left',
+                  padding: '9px 11px',
+                  borderRadius: 8,
+                  border: active ? '2px solid var(--brand-im)' : '1px solid var(--border-subtle)',
+                  background: active ? '#fff' : 'var(--bg-subtle)',
+                  cursor: 'pointer',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                  <strong style={{ fontSize: 12.5 }}>{inton.shortLabel}</strong>
+                  <span className="mono badge badge-neutral">{inton.tempoMultiplier.toFixed(2)}x</span>
+                </div>
+                <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 3 }}>{inton.description}</div>
+              </button>
+            );
+          },
+        )}
       </div>
 
       {/* Macro-Region Filter Bar */}
@@ -245,7 +338,7 @@ export const BellaAccentStudio: React.FC<BellaAccentStudioProps> = ({ blindVoice
         })}
       </div>
 
-      {/* 4 Real-Time Neural & Phonological Sliders */}
+      {/* 4 Real-Time Sliders */}
       <div
         style={{
           background: 'var(--bg-subtle)',
@@ -258,7 +351,7 @@ export const BellaAccentStudio: React.FC<BellaAccentStudioProps> = ({ blindVoice
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 10 }}>
           <Sliders size={15} color="var(--brand-im)" />
           <strong style={{ fontSize: 13.5 }}>
-            Calibração Fina de Sotaque, Timbre 128-D e Prosódia 128-D ({activeSpec.label})
+            Ajuste Fino ({activeSpec.shortBadge} · {activeIntonation.shortLabel})
           </strong>
         </div>
 
@@ -283,13 +376,13 @@ export const BellaAccentStudio: React.FC<BellaAccentStudioProps> = ({ blindVoice
               onChange={(e) => updateBellaVoiceSettings({ intensity: Number(e.target.value), autoFollowUnit: false })}
             />
             <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-              0% suave · 65% urbano natural · 100% coloquial marcado
+              0% neutro · 75% natural · 100% regional marcado
             </span>
           </label>
 
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12.5 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span>Calor Vocal (Timbre 128-D)</span>
+              <span>Corpo Grave (220 Hz)</span>
               <strong>{settings.warmth}%</strong>
             </div>
             <input
@@ -300,13 +393,13 @@ export const BellaAccentStudio: React.FC<BellaAccentStudioProps> = ({ blindVoice
               onChange={(e) => updateBellaVoiceSettings({ warmth: Number(e.target.value) })}
             />
             <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-              Brilhante Studio HD &harr; Aveludada Warm Velvet
+              Aberta Comercial &harr; Quente Aveludada
             </span>
           </label>
 
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12.5 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span>Expressividade (Prosódia 128-D)</span>
+              <span>Brilho &amp; Sorriso (3,7 kHz)</span>
               <strong>{settings.expressiveness}%</strong>
             </div>
             <input
@@ -317,13 +410,13 @@ export const BellaAccentStudio: React.FC<BellaAccentStudioProps> = ({ blindVoice
               onChange={(e) => updateBellaVoiceSettings({ expressiveness: Number(e.target.value) })}
             />
             <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-              Serena institucional &harr; Entonação vibrante
+              Suave &harr; Presença Teaser Inauguração
             </span>
           </label>
 
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12.5 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span>Cadência / Ritmo</span>
+              <span>Ritmo / Cadência</span>
               <strong>{settings.speed.toFixed(2)}x</strong>
             </div>
             <input
@@ -334,7 +427,7 @@ export const BellaAccentStudio: React.FC<BellaAccentStudioProps> = ({ blindVoice
               onChange={(e) => updateBellaVoiceSettings({ speed: Number(e.target.value) / 100 })}
             />
             <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-              Base da região: {activeSpec.baseSpeed.toFixed(2)}x
+              Entonação base: {activeIntonation.tempoMultiplier.toFixed(2)}x
             </span>
           </label>
         </div>
@@ -360,14 +453,14 @@ export const BellaAccentStudio: React.FC<BellaAccentStudioProps> = ({ blindVoice
           }}
         >
           <strong style={{ fontSize: 13 }}>
-            Testador Livre de Frase &amp; Inspetor Fonético IPA ({activeSpec.shortBadge})
+            Testador de Locução &amp; Mapa Fonético ({activeSpec.shortBadge})
           </strong>
           <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{engineState.detail}</span>
         </div>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
           <input
-            aria-label="Texto personalizado para testar a voz neural da Bella com sotaque regional"
+            aria-label="Texto personalizado para testar a voz da Bella com sotaque regional"
             value={customPhrase}
             onChange={(e) => setCustomPhrase(e.target.value)}
             style={{
@@ -383,7 +476,7 @@ export const BellaAccentStudio: React.FC<BellaAccentStudioProps> = ({ blindVoice
             className="btn btn-primary btn-sm"
             onClick={() => speakBellaNeural(customPhrase || activeSpec.showcaseText)}
           >
-            <Volume2 size={14} /> Ouvir Voz Neural ({activeSpec.shortBadge})
+            <Volume2 size={14} /> Ouvir Bella ({activeSpec.shortBadge})
           </button>
           <button
             type="button"
@@ -423,7 +516,7 @@ export const BellaAccentStudio: React.FC<BellaAccentStudioProps> = ({ blindVoice
             overflowX: 'auto',
           }}
         >
-          IPA conectado (sandhi ativo): /{phoneticPreview.ipa}/
+          IPA regional conectado: /{phoneticPreview.ipa}/
         </div>
       </div>
 

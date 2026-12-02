@@ -1,11 +1,11 @@
 /**
- * Registro Dialetal e Fonológico das 5 Macrorregiões do Brasil para o Bella Neural Voice Engine.
+ * Registro Dialetal, Direção de Entonação Comercial ("Pegada Teaser Inauguração")
+ * e Fonologia das 5 Macrorregiões do Brasil para a Bella (Aoede 48 kHz + Fallback WebGPU/WASM).
  *
- * Fundamentado nas regras auditadas pela Foca Detetive em:
- * - TigreGotico/orthography2ipa & TigreGotico/tugaphone (Apache-2.0, 2026)
- * - Atlas Linguístico do Brasil (ALiB / Cardoso et al. 2014; Silva 2023; Mota & Lopes 2018)
- * - Projeto NURC & CORAA (Barbosa & Albano 2004; Callou, Serra & Cunha 2015; Viegas & Veado 1982)
- * - Calibração acústica verificada no Earshot MCP (p_real 0.96–0.98, pico 0.99, z +5.76).
+ * Referência oficial auditada nos projetos IMTV de Luti:
+ * - Teaser Revelação Passo de Torres/SC (Aoede · gemini-2.5-flash-preview-tts · 3.7 kHz +2.2 dB · comp 2.4:1)
+ * - Teaser Revelação Posse/GO (Aoede · 48 kHz · sorriso aberto na voz e ritmo animado)
+ * - Teaser Inauguração Ouro Branco/MG (Aoede · dicção comercial jovem "I-Ême")
  */
 
 export type MacroRegionBrazil = 'Nacional' | 'Sul' | 'Sudeste' | 'Nordeste' | 'Norte' | 'Centro-Oeste';
@@ -22,6 +22,50 @@ export type BellaAccentId =
   | 'norte_manaus'
   | 'centro_oeste';
 
+export type BellaIntonationId = 'teaser_inauguracao' | 'consultora_vip' | 'comercial_agil';
+
+export interface BellaIntonationSpec {
+  id: BellaIntonationId;
+  label: string;
+  shortLabel: string;
+  description: string;
+  aoedeStylePrompt: string;
+  tempoMultiplier: number;
+}
+
+export const BELLA_INTONATION_SPECS: Record<BellaIntonationId, BellaIntonationSpec> = {
+  teaser_inauguracao: {
+    id: 'teaser_inauguracao',
+    label: 'Pegada Teaser Inauguração (Passo de Torres · Posse · Ouro Branco)',
+    shortLabel: 'Teaser Inauguração',
+    description:
+      'Energia jovem, sorriso aberto na voz, entusiasmo contagiante e presença 3,7 kHz + compressor broadcast 2.4:1 idênticos aos teasers oficiais.',
+    aoedeStylePrompt:
+      'Fale em português brasileiro nativo, com energia jovem vibrante, sorriso aberto na voz, entusiasmo acolhedor e ritmo animado de teaser de inauguração de escola',
+    tempoMultiplier: 1.03,
+  },
+  consultora_vip: {
+    id: 'consultora_vip',
+    label: 'Consultora VIP Acolhedora (Atendimento Próximo)',
+    shortLabel: 'Consultora VIP',
+    description:
+      'Sorriso caloroso, escuta empática e cadência fluida para explicar grades, horários e orientar matrículas.',
+    aoedeStylePrompt:
+      'Fale em português brasileiro nativo, com voz jovem calorosa, sorriso acolhedor, empatia genuína e ritmo conversacional fluido de consultora educacional',
+    tempoMultiplier: 1.0,
+  },
+  comercial_agil: {
+    id: 'comercial_agil',
+    label: 'Chamada Ágil de Matrícula (Alta Conversão)',
+    shortLabel: 'Comercial Ágil',
+    description:
+      'Ataque dinâmico, dicção incisiva nos valores e convite direto para garantir vaga na unidade.',
+    aoedeStylePrompt:
+      'Fale em português brasileiro nativo, com alta energia comercial, sorriso aberto, dicção super clara e ritmo ágil de chamada para matrícula',
+    tempoMultiplier: 1.06,
+  },
+};
+
 export interface RegionalPhonologySpec {
   id: BellaAccentId;
   macroRegion: MacroRegionBrazil;
@@ -31,48 +75,33 @@ export interface RegionalPhonologySpec {
   bcp47Lect: string;
   summary: string;
   phoneticMarkers: string[];
+  /** Natural-language regional direction for Aoede multimodal audio synthesis */
+  aoedeRegionalPrompt: string;
   showcaseText: string;
-  /** Coda /S/ before voiceless consonant or pause: alveolar 's' vs postalveolar chiado 'ʃ' */
   codaS: 's' | 'ʃ';
-  /** Syllable-internal coda /R/ before consonant (e.g. porta, curso, turma) */
   codaR: 'ɾ' | 'h' | 'x' | 'ɻ';
-  /** Word-final /R/ before pause when not dropped (e.g. mar, valor) */
   finalR: 'ɾ' | 'h' | 'ɻ';
-  /** Drop word-final infinitive/noun -r at natural/high intensity (fazer -> fazê) */
   dropFinalR: boolean;
-  /** Word-initial / post-coda strong R (rato, rápido, honra) */
   strongR: 'h' | 'x' | 'χ';
-  /** Intervocalic <rr> (carro, bairro) */
   intervocalicRR: 'h' | 'x' | 'ɣ' | 'χ';
-  /** Keep /t, d/ as plain dental stops [t, d] before [i] instead of affricates [ʧ, ʤ] */
   plainDentalTiDi: boolean;
-  /** Keep unstressed word-final -e as mid [e] instead of raised [ɪ]/[i] (noite -> ['nojte]) */
   keepFinalMidE: boolean;
-  /** Suppress post-tonic obstruent epenthesis (técnico -> ['tɛkniku] in Sul) */
   suppressPosttonicEpenthesis: boolean;
-  /** Open pretonic mid vowels /e, o/ -> [ɛ, ɔ] (Lei de Nascentes — Nordeste) */
   openPretonicMidVowels: boolean;
-  /** Pretonic vowel harmony /e/ -> [i] before high vowel (Mineiro: pedido -> [pi'ʤidu]) */
   pretonicHarmonyE: boolean;
-  /** Raise word-initial unstressed esC- -> isC- / iʃC- (escola -> [is'kɔlɐ]) */
   raiseInitialEs: boolean;
-  /** Diphthongize stressed final vowel before /S/ (mas -> ['majs], três -> ['trejs]) */
   yodBeforeFinalS: boolean;
-  /** Aspirate coda /s/ -> [h] before voiced dental/nasal /d, n/ at high intensity (desde -> ['dehʤi]) */
   aspirateSBeforeDn: boolean;
-  /** Default regional speaking cadence multiplier */
   baseSpeed: number;
-  /** Default 128-D acoustic warmth bias (0 = crisp Studio HD, 1 = Warm Velvet) */
   defaultWarmthWeight: number;
-  /** Default 128-D prosodic expressiveness bias (0 = calm, 1 = vibrant melodic) */
   defaultProsodyWeight: number;
-  /** Web Audio subtle presence EQ tweaks (warmth 215 Hz dB, air 4.2 kHz dB) */
   eqWarmthDb: number;
   eqAirDb: number;
 }
 
 export interface BellaVoiceSettings {
   accentId: BellaAccentId;
+  intonationId: BellaIntonationId;
   autoFollowUnit: boolean;
   intensity: number; // 0..100
   warmth: number; // 0..100
@@ -82,25 +111,53 @@ export interface BellaVoiceSettings {
 
 export const DEFAULT_BELLA_VOICE_SETTINGS: BellaVoiceSettings = {
   accentId: 'sul_litoral',
+  intonationId: 'teaser_inauguracao',
   autoFollowUnit: true,
-  intensity: 72,
+  intensity: 75,
   warmth: 68,
-  expressiveness: 70,
+  expressiveness: 82,
   speed: 1.0,
 };
+
+export const TEASER_REFERENCE_SPOTS: Array<{
+  slug: string;
+  cityBadge: string;
+  accentId: BellaAccentId;
+  text: string;
+}> = [
+  {
+    slug: 'ref_passo_de_torres_sc',
+    cityBadge: 'Passo de Torres / SC',
+    accentId: 'sul_litoral',
+    text: 'Alô, Passo de Torres! Pode preparar o coração, porque o suspense acabou! Aqui é a Bella, e o Instituto Mix chegou na sua cidade, pronta pra colocar você na prática desde o primeiro dia em todas as áreas e também na Graduação!',
+  },
+  {
+    slug: 'ref_posse_go',
+    cityBadge: 'Posse / GO',
+    accentId: 'centro_oeste',
+    text: 'Alô, Posse e todo o Goiás! Aqui é a Bella, do Instituto Mix! Nossa estrutura moderna já está de portas abertas pra você aprender uma profissão de verdade na prática, da Gastronomia e Beleza até Saúde e Tecnologia!',
+  },
+  {
+    slug: 'ref_ouro_branco_mg',
+    cityBadge: 'Ouro Branco / MG',
+    accentId: 'sudeste_mg',
+    text: 'Ouro Branco, pode comemorar! Aqui é a Bella, e agora tem I-Ême bem no Centro da sua cidade! Dos cursos de Saúde e Gestão aos nossos Cursos Vip de Beleza, seu futuro começa aqui!',
+  },
+];
 
 export const BRAZILIAN_ACCENT_SPECS: Record<BellaAccentId, RegionalPhonologySpec> = {
   nacional: {
     id: 'nacional',
     macroRegion: 'Nacional',
     shortBadge: 'BR · Nacional',
-    label: 'Padrão Nacional Equilibrado',
-    citiesLabel: 'Rede Nacional · Dicção Neutra',
+    label: 'Padrão Nacional (Teaser IMTV)',
+    citiesLabel: 'Rede Nacional · Dicção Comercial Jovem',
     bcp47Lect: 'pt-BR',
-    summary: 'Dicção brasileira clara com liaison natural entre palavras, tepe alveolar suave e epêntese fluida.',
-    phoneticMarkers: ['Sandhi entre palavras [z]', 'Coda /R/ tepe [ɾ]', 'Africação [ʧ / ʤ]', 'Epêntese natural'],
+    summary: 'Timbre Aoede oficial dos teasers do Instituto Mix, com sorriso aberto na voz, brilho 3,7 kHz e dicção nacional cristalina.',
+    phoneticMarkers: ['Voz Aoede 48 kHz', 'Sorriso na voz', 'Presença 3,7 kHz', 'Comp 2.4:1'],
+    aoedeRegionalPrompt: 'com sotaque brasileiro neutro de comercial nacional, dicção limpa e naturalidade humana',
     showcaseText:
-      'Oi! Aqui é a Bella, da escola do Instituto Mix. As portas das turmas da noite estão abertas hoje, com três cursos ótimos pra você fazer e trabalhar rápido!',
+      'Oi! Aqui é a Bella, do Instituto Mix! Que alegria falar com você! As matrículas já estão abertas pra você aprender na prática desde o primeiro dia, com cursos em Beleza, Gastronomia, Saúde, Tecnologia e Graduação!',
     codaS: 's',
     codaR: 'ɾ',
     finalR: 'ɾ',
@@ -115,24 +172,26 @@ export const BRAZILIAN_ACCENT_SPECS: Record<BellaAccentId, RegionalPhonologySpec
     raiseInitialEs: true,
     yodBeforeFinalS: false,
     aspirateSBeforeDn: false,
-    baseSpeed: 1.01,
-    defaultWarmthWeight: 0.62,
-    defaultProsodyWeight: 0.65,
-    eqWarmthDb: 1.3,
-    eqAirDb: 1.4,
+    baseSpeed: 1.02,
+    defaultWarmthWeight: 0.58,
+    defaultProsodyWeight: 0.80,
+    eqWarmthDb: 1.1,
+    eqAirDb: 2.1,
   },
 
   sul_litoral: {
     id: 'sul_litoral',
     macroRegion: 'Sul',
     shortBadge: 'Sul · SC Litoral',
-    label: 'Catarinense & Litoral Sul',
-    citiesLabel: 'Criciúma · Florianópolis · Nova Veneza',
+    label: 'Catarinense & Litoral Sul (Passo de Torres / Criciúma)',
+    citiesLabel: 'Passo de Torres · Criciúma · Nova Veneza · Florianópolis',
     bcp47Lect: 'pt-BR-x-floripa',
-    summary: 'Sibilante chiada catarinense [ʃ / ʒ], consoantes dentais suaves no falar ilhéu/litorâneo e cadência cantada.',
-    phoneticMarkers: ['Chiado catarinense [ʃ / ʒ]', 'Dentais suaves [ti / di]', 'Tepe alveolar [ɾ]', 'R forte velar [x]'],
+    summary: 'Pegada original do teaser de Passo de Torres/SC, com cadência jovem catarinense, chiado leve litorâneo e entusiasmo vibrante.',
+    phoneticMarkers: ['Ref. Passo de Torres/SC', 'Chiado leve [ʃ / ʒ]', 'Dentais suaves', 'Tepe alveolar [ɾ]'],
+    aoedeRegionalPrompt:
+      'com sotaque catarinense jovem e natural do litoral sul de Santa Catarina (região de Passo de Torres, Criciúma e Florianópolis), cadência cantada suave e sorriso aberto',
     showcaseText:
-      'Oi! Aqui é a Bella, da escola do Instituto Mix em Santa Catarina. As portas das turmas da noite estão abertas hoje, com três cursos ótimos pra você fazer e trabalhar rápido!',
+      'Alô, Santa Catarina! Aqui é a Bella, do Instituto Mix em Passo de Torres, Criciúma e Nova Veneza! As turmas da noite já estão abertas pra você colocar a mão na massa desde o primeiro dia!',
     codaS: 'ʃ',
     codaR: 'ɾ',
     finalR: 'ɾ',
@@ -147,11 +206,11 @@ export const BRAZILIAN_ACCENT_SPECS: Record<BellaAccentId, RegionalPhonologySpec
     raiseInitialEs: false,
     yodBeforeFinalS: false,
     aspirateSBeforeDn: false,
-    baseSpeed: 1.02,
-    defaultWarmthWeight: 0.65,
-    defaultProsodyWeight: 0.78,
-    eqWarmthDb: 1.2,
-    eqAirDb: 1.5,
+    baseSpeed: 1.03,
+    defaultWarmthWeight: 0.60,
+    defaultProsodyWeight: 0.84,
+    eqWarmthDb: 1.1,
+    eqAirDb: 2.2,
   },
 
   sul_gaucho: {
@@ -159,12 +218,14 @@ export const BRAZILIAN_ACCENT_SPECS: Record<BellaAccentId, RegionalPhonologySpec
     macroRegion: 'Sul',
     shortBadge: 'Sul · RS / PR',
     label: 'Gaúcho & Paranaense',
-    citiesLabel: 'Porto Alegre · Curitiba · Serra & Interior Sul',
+    citiesLabel: 'Porto Alegre · Curitiba · Caxias do Sul · Londrina',
     bcp47Lect: 'pt-BR-x-sul',
-    summary: 'Vogal átona final -e pronunciada firme [e] (noite, tarde), encontros consonantais sem epêntese pós-tônica e R forte velar.',
-    phoneticMarkers: ['Final -e firme [ˈnojte]', 'Sem epêntese [ˈtɛkniku]', 'Coda /R/ tepe [ɾ]', 'R forte velar [x]'],
+    summary: 'Entonação firme e calorosa do Sul, vogal final -e pronunciada com clareza (noite, tarde) e tepe alveolar limpo.',
+    phoneticMarkers: ['Final -e firme [ˈnojte]', 'Sem epêntese [ˈtɛkniku]', 'Coda /R/ tepe [ɾ]', 'Entonação sulista'],
+    aoedeRegionalPrompt:
+      'com sotaque sulista gaúcho e paranaense autêntico (Porto Alegre e Curitiba), pronunciando os finais em E de forma firme e clara, com entonação musical característica do Sul do Brasil',
     showcaseText:
-      'Oi! Aqui é a Bella, da escola do Instituto Mix no Sul. As portas das turmas da noite estão abertas hoje, com três cursos técnicos ótimos pra você fazer e trabalhar rápido!',
+      'Oi, tudo ótimo por aí? Aqui é a Bella, do Instituto Mix no Sul! As portas das turmas da tarde e da noite estão abertas hoje, com cursos técnicos e profissionalizantes pra você brilhar no mercado!',
     codaS: 's',
     codaR: 'ɾ',
     finalR: 'ɾ',
@@ -179,11 +240,11 @@ export const BRAZILIAN_ACCENT_SPECS: Record<BellaAccentId, RegionalPhonologySpec
     raiseInitialEs: false,
     yodBeforeFinalS: false,
     aspirateSBeforeDn: false,
-    baseSpeed: 0.99,
-    defaultWarmthWeight: 0.72,
-    defaultProsodyWeight: 0.60,
-    eqWarmthDb: 1.6,
-    eqAirDb: 1.1,
+    baseSpeed: 1.01,
+    defaultWarmthWeight: 0.66,
+    defaultProsodyWeight: 0.78,
+    eqWarmthDb: 1.3,
+    eqAirDb: 2.0,
   },
 
   sudeste_sp: {
@@ -191,12 +252,14 @@ export const BRAZILIAN_ACCENT_SPECS: Record<BellaAccentId, RegionalPhonologySpec
     macroRegion: 'Sudeste',
     shortBadge: 'Sudeste · SP',
     label: 'Paulistano Urbano',
-    citiesLabel: 'São Paulo · ABC · Baixada',
+    citiesLabel: 'São Paulo · ABC · Campinas · Baixada',
     bcp47Lect: 'pt-BR-x-sp',
-    summary: 'Tepe alveolar em coda (porta), ditongação tônica antes de -s final (mas -> mais, três -> trêis) e ritmo urbano ágil.',
-    phoneticMarkers: ['Tepe urbano [ˈpɔɾtɐ]', 'Iodização [ˈtɾejs]', '<rr> sonoro [ɣ]', 'Alçamento es- [isˈkɔlɐ]'],
+    summary: 'Ritmo ágil e articulado de comercial paulistano, tepe alveolar em coda e energia moderna de capital.',
+    phoneticMarkers: ['Tepe urbano [ˈpɔɾtɐ]', 'Iodização [ˈtɾejs]', '<rr> sonoro [ɣ]', 'Ritmo ágil SP'],
+    aoedeRegionalPrompt:
+      'com sotaque paulistano jovem, urbano e dinâmico da capital São Paulo, articulando o R em porta e curso como tepe paulistano e ritmo moderno',
     showcaseText:
-      'Oi! Aqui é a Bella, da escola do Instituto Mix em São Paulo. As portas das turmas da noite estão abertas hoje, com três cursos ótimos pra você fazer e trabalhar rápido!',
+      'Oi! Aqui é a Bella, do Instituto Mix em São Paulo! Pra você que quer acelerar sua carreira e entrar rápido no mercado, temos três turmas novas começando agora com aula prática desde o primeiro dia!',
     codaS: 's',
     codaR: 'ɾ',
     finalR: 'ɾ',
@@ -212,10 +275,10 @@ export const BRAZILIAN_ACCENT_SPECS: Record<BellaAccentId, RegionalPhonologySpec
     yodBeforeFinalS: true,
     aspirateSBeforeDn: false,
     baseSpeed: 1.04,
-    defaultWarmthWeight: 0.55,
-    defaultProsodyWeight: 0.68,
-    eqWarmthDb: 1.1,
-    eqAirDb: 1.6,
+    defaultWarmthWeight: 0.54,
+    defaultProsodyWeight: 0.82,
+    eqWarmthDb: 1.0,
+    eqAirDb: 2.3,
   },
 
   sudeste_rj: {
@@ -223,12 +286,14 @@ export const BRAZILIAN_ACCENT_SPECS: Record<BellaAccentId, RegionalPhonologySpec
     macroRegion: 'Sudeste',
     shortBadge: 'Sudeste · RJ',
     label: 'Carioca & Fluminense',
-    citiesLabel: 'Rio de Janeiro · Niterói',
+    citiesLabel: 'Rio de Janeiro · Niterói · Baixada Fluminense',
     bcp47Lect: 'pt-BR-x-rj',
-    summary: 'Chiado carioca pós-alveolar [ʃ / ʒ] com sonorização em sandhi, R de coda velar/aspirado [x / h] e R forte uvular [χ].',
-    phoneticMarkers: ['Chiado carioca [ˈfɛʃtɐ / ˈmeʒmu]', 'Coda /R/ velar [ˈpɔxtɐ]', 'R forte uvular [χ]', 'Ditongo final [ˈtɾejʃ]'],
+    summary: 'Carisma solar carioca, chiado natural [ʃ / ʒ] nos ésses em fim de sílaba e R aspirado/velar autêntico.',
+    phoneticMarkers: ['Chiado carioca [ˈfɛʃtɐ / ˈmeʒmu]', 'Coda /R/ velar [ˈpɔxtɐ]', 'Suingue solar RJ'],
+    aoedeRegionalPrompt:
+      'com sotaque carioca autêntico do Rio de Janeiro, chiado natural nos ésses finais como em cursos, três e portas, R aspirado carioca e carisma solar',
     showcaseText:
-      'Oi! Aqui é a Bella, da escola do Instituto Mix no Rio. As portas das turmas da noite estão abertas hoje, com três cursos ótimos pra você fazer e trabalhar rápido!',
+      'Oi! Aqui é a Bella, do Instituto Mix no Rio de Janeiro! As portas das nossas turmas da noite já estão abertas hoje, com três cursos incríveis pra você aprender na prática e mandar muito bem!',
     codaS: 'ʃ',
     codaR: 'x',
     finalR: 'h',
@@ -243,24 +308,26 @@ export const BRAZILIAN_ACCENT_SPECS: Record<BellaAccentId, RegionalPhonologySpec
     raiseInitialEs: true,
     yodBeforeFinalS: true,
     aspirateSBeforeDn: false,
-    baseSpeed: 1.01,
-    defaultWarmthWeight: 0.68,
-    defaultProsodyWeight: 0.82,
-    eqWarmthDb: 1.4,
-    eqAirDb: 1.4,
+    baseSpeed: 1.02,
+    defaultWarmthWeight: 0.64,
+    defaultProsodyWeight: 0.86,
+    eqWarmthDb: 1.2,
+    eqAirDb: 2.1,
   },
 
   sudeste_mg: {
     id: 'sudeste_mg',
     macroRegion: 'Sudeste',
     shortBadge: 'Sudeste · MG',
-    label: 'Mineiro Acolhedor',
-    citiesLabel: 'Belo Horizonte · Minas Gerais',
+    label: 'Mineiro Acolhedor (Ouro Branco / BH)',
+    citiesLabel: 'Ouro Branco · Belo Horizonte · Uberlândia · Juiz de Fora',
     bcp47Lect: 'pt-BR-x-mg',
-    summary: 'Harmonia vocálica pretônica (pedido -> pidido), R de coda aspirado suave [h], reduções naturais da fala e melodia calorosa.',
-    phoneticMarkers: ['Harmonia pretônica [piˈʤidu]', 'Coda /R/ suave [ˈpɔhtɐ]', 'Redução coloquial [tˈɐ̃w̃ / fazˈe]', 'Cadência melódica'],
+    summary: 'Pegada calorosa do teaser de Ouro Branco/MG, com melodia mineira simpática, R aspirado leve e proximidade humana.',
+    phoneticMarkers: ['Ref. Ouro Branco/MG', 'Harmonia [piˈʤidu]', 'Coda /R/ suave [ˈpɔhtɐ]', 'Melodia mineira'],
+    aoedeRegionalPrompt:
+      'com sotaque mineiro caloroso, simpático e acolhedor de Ouro Branco e Belo Horizonte em Minas Gerais, melodia cantada mineira suave e sorriso aberto na voz',
     showcaseText:
-      'Oi! Aqui é a Bella, da escola do Instituto Mix em Minas. As portas das turmas da noite estão abertas hoje, com três cursos ótimos pra você fazer e trabalhar rápido!',
+      'Ouro Branco e toda Minas Gerais, pode comemorar! Aqui é a Bella, do I-Ême! Temos Cursos Vip de Beleza, Saúde e Gestão esperando por você bem pertinho, com prática de verdade desde a primeira aula!',
     codaS: 's',
     codaR: 'h',
     finalR: 'h',
@@ -275,11 +342,11 @@ export const BRAZILIAN_ACCENT_SPECS: Record<BellaAccentId, RegionalPhonologySpec
     raiseInitialEs: true,
     yodBeforeFinalS: true,
     aspirateSBeforeDn: false,
-    baseSpeed: 0.98,
-    defaultWarmthWeight: 0.82,
-    defaultProsodyWeight: 0.74,
-    eqWarmthDb: 1.7,
-    eqAirDb: 1.1,
+    baseSpeed: 1.01,
+    defaultWarmthWeight: 0.72,
+    defaultProsodyWeight: 0.82,
+    eqWarmthDb: 1.4,
+    eqAirDb: 2.0,
   },
 
   nordeste_recife: {
@@ -289,10 +356,12 @@ export const BRAZILIAN_ACCENT_SPECS: Record<BellaAccentId, RegionalPhonologySpec
     label: 'Pernambucano & Oriental',
     citiesLabel: 'Recife · João Pessoa · Natal · Maceió',
     bcp47Lect: 'pt-BR-x-recife',
-    summary: 'Vogais médias pretônicas abertas [ɛ / ɔ] (Lei de Nascentes), oclusivas dentais puras [ti / di], chiado em coda e queda do -r final.',
-    phoneticMarkers: ['Pretônicas abertas [ɛʃˈkɔlɐ]', 'Dentais puras [ˈnojti / ˈɔtimu]', 'Chiado [ʃ / ʒ]', 'Queda do -r [tɾabaʎˈa]'],
+    summary: 'Vogais pretônicas abertas [ɛ / ɔ], T e D dentais puros antes de I (noite, ótimo) e energia vibrante do Nordeste Oriental.',
+    phoneticMarkers: ['Pretônicas abertas [ɛʃˈkɔlɐ]', 'Dentais puras [ˈnojti]', 'Chiado [ʃ / ʒ]', 'Energia NE'],
+    aoedeRegionalPrompt:
+      'com sotaque nordestino pernambucano autêntico de Recife e João Pessoa, vogais pretônicas abertas, T e D dentais puros sem chiado em palavras como noite, dia e ótimo, e entusiasmo caloroso',
     showcaseText:
-      'Oi! Aqui é a Bella, da escola do Instituto Mix no Nordeste. As portas das turmas da noite estão abertas hoje, com três cursos ótimos pra você fazer e trabalhar rápido!',
+      'Oi, minha gente! Aqui é a Bella, da escola do Instituto Mix no Nordeste! As portas das turmas da noite já estão abertas hoje, com cursos ótimos pra você aprender na prática e conquistar seu espaço!',
     codaS: 'ʃ',
     codaR: 'h',
     finalR: 'h',
@@ -307,11 +376,11 @@ export const BRAZILIAN_ACCENT_SPECS: Record<BellaAccentId, RegionalPhonologySpec
     raiseInitialEs: false,
     yodBeforeFinalS: true,
     aspirateSBeforeDn: false,
-    baseSpeed: 1.01,
-    defaultWarmthWeight: 0.70,
-    defaultProsodyWeight: 0.80,
-    eqWarmthDb: 1.5,
-    eqAirDb: 1.4,
+    baseSpeed: 1.02,
+    defaultWarmthWeight: 0.68,
+    defaultProsodyWeight: 0.85,
+    eqWarmthDb: 1.3,
+    eqAirDb: 2.1,
   },
 
   nordeste_bahia: {
@@ -319,12 +388,14 @@ export const BRAZILIAN_ACCENT_SPECS: Record<BellaAccentId, RegionalPhonologySpec
     macroRegion: 'Nordeste',
     shortBadge: 'Nordeste · BA / CE',
     label: 'Baiano & Cearense',
-    citiesLabel: 'Salvador · Fortaleza · São Luís',
+    citiesLabel: 'Salvador · Fortaleza · Feira de Santana · São Luís',
     bcp47Lect: 'pt-BR-x-bahia',
-    summary: 'Vogais pretônicas abertas [ɛ / ɔ] combinadas à palatalização [ʧ / ʤ], R aspirado glotal [h], aspiração suave de coda e ritmo solar.',
-    phoneticMarkers: ['Pretônicas abertas [mɛˈʎɔ]', 'Palatalização [ˈnojʧɪ]', 'Aspiração leve [ˈdehʤɪ]', 'Cadência solar'],
+    summary: 'Vogais pretônicas abertas [ɛ / ɔ] combinadas à cadência solar acolhedora de Salvador e Fortaleza.',
+    phoneticMarkers: ['Pretônicas abertas [mɛˈʎɔ]', 'Palatalização [ˈnojʧɪ]', 'Cadência solar BA/CE'],
+    aoedeRegionalPrompt:
+      'com sotaque baiano e nordestino solar autêntico de Salvador e Fortaleza, vogais abertas musicais, simpatia contagiante e sorriso largo na voz',
     showcaseText:
-      'Oi! Aqui é a Bella, da escola do Instituto Mix na Bahia e no Ceará. As portas das turmas da noite estão abertas hoje, com três cursos ótimos pra você fazer e trabalhar rápido!',
+      'Oi, que alegria receber você! Aqui é a Bella, do Instituto Mix na Bahia e no Ceará! Temos turmas abertas em Gastronomia, Beleza e Saúde no melhor horário pra você transformar seu talento em profissão!',
     codaS: 's',
     codaR: 'h',
     finalR: 'h',
@@ -339,11 +410,11 @@ export const BRAZILIAN_ACCENT_SPECS: Record<BellaAccentId, RegionalPhonologySpec
     raiseInitialEs: false,
     yodBeforeFinalS: true,
     aspirateSBeforeDn: true,
-    baseSpeed: 0.96,
-    defaultWarmthWeight: 0.85,
-    defaultProsodyWeight: 0.76,
-    eqWarmthDb: 1.8,
-    eqAirDb: 1.2,
+    baseSpeed: 1.0,
+    defaultWarmthWeight: 0.74,
+    defaultProsodyWeight: 0.84,
+    eqWarmthDb: 1.4,
+    eqAirDb: 2.0,
   },
 
   norte_manaus: {
@@ -353,10 +424,12 @@ export const BRAZILIAN_ACCENT_SPECS: Record<BellaAccentId, RegionalPhonologySpec
     label: 'Amazônico (Manaus & Belém)',
     citiesLabel: 'Manaus · Belém · Porto Velho · Macapá',
     bcp47Lect: 'pt-BR-x-norte',
-    summary: 'Vogais pretônicas fechadas equilibradas, sibilante pós-alveolar suave [ʃ / ʒ], coda /R/ glotal [h] e melodia amazônica.',
-    phoneticMarkers: ['Pretônicas fechadas', 'Sibilante palatal [ˈkuhsuʃ]', 'Coda /R/ glotal [ˈpɔhtɐ]', 'Melodia amazônica'],
+    summary: 'Sibilante palatal suave, vogais equilibradas e entonação acolhedora das unidades de Manaus e Belém.',
+    phoneticMarkers: ['Unidades Manaus', 'Sibilante suave [ˈkuhsuʃ]', 'Coda /R/ glotal [h]', 'Melodia Norte'],
+    aoedeRegionalPrompt:
+      'com sotaque nortista manauara e paraense autêntico de Manaus e Belém, entonação suave e melodiosa do Norte do Brasil, chiado leve nos ésses finais e muita simpatia',
     showcaseText:
-      'Oi! Aqui é a Bella, da escola do Instituto Mix em Manaus. As portas das turmas da noite estão abertas hoje, com três cursos ótimos pra você fazer e trabalhar rápido!',
+      'Alô, Manaus e toda a Região Norte! Aqui é a Bella, do Instituto Mix! Nossas unidades do Centro e da Cidade Nova estão com matrículas abertas e laboratórios completos esperando por você!',
     codaS: 'ʃ',
     codaR: 'h',
     finalR: 'h',
@@ -371,24 +444,26 @@ export const BRAZILIAN_ACCENT_SPECS: Record<BellaAccentId, RegionalPhonologySpec
     raiseInitialEs: true,
     yodBeforeFinalS: true,
     aspirateSBeforeDn: false,
-    baseSpeed: 0.99,
-    defaultWarmthWeight: 0.76,
-    defaultProsodyWeight: 0.72,
-    eqWarmthDb: 1.5,
-    eqAirDb: 1.3,
+    baseSpeed: 1.01,
+    defaultWarmthWeight: 0.68,
+    defaultProsodyWeight: 0.82,
+    eqWarmthDb: 1.3,
+    eqAirDb: 2.1,
   },
 
   centro_oeste: {
     id: 'centro_oeste',
     macroRegion: 'Centro-Oeste',
     shortBadge: 'Centro-Oeste · GO / DF / MT',
-    label: 'Goiano, Sertanejo & Centro-Oeste',
-    citiesLabel: 'Goiânia · Brasília · Campo Grande · Cuiabá',
+    label: 'Goiano, Sertanejo & Centro-Oeste (Posse / Goiânia)',
+    citiesLabel: 'Posse · Goiânia · Brasília · Campo Grande · Cuiabá',
     bcp47Lect: 'pt-BR-x-caipira',
-    summary: 'R retroflexo aproximante característico [ɻ] em coda silábica (porta, curso, aberto), vogais claras e hospitalidade do Brasil Central.',
-    phoneticMarkers: ['R retroflexo [ˈpɔɻtɐ / ˈkuɻsu]', 'Alçamento es- [isˈkɔlɐ]', 'Africação [ʧ / ʤ]', 'Cadência acolhedora'],
+    summary: 'Pegada vibrante do teaser de Posse/GO, com R retroflexo suave em fim de sílaba (porta, curso) e hospitalidade do Brasil Central.',
+    phoneticMarkers: ['Ref. Posse/GO', 'R retroflexo [ˈpɔɻtɐ / ˈkuɻsu]', 'Hospitalidade GO/DF'],
+    aoedeRegionalPrompt:
+      'com sotaque goiano e centro-oestino autêntico e caloroso de Posse, Goiânia e Brasília, pronunciando o R retroflexo suave do interior em palavras como porta, curso e aberto, com muita energia e sorriso na voz',
     showcaseText:
-      'Oi! Aqui é a Bella, da escola do Instituto Mix no Centro-Oeste. As portas das turmas da noite estão abertas hoje, com três cursos ótimos pra você fazer e trabalhar rápido!',
+      'Alô, Posse, Goiânia e todo o Centro-Oeste! Aqui é a Bella, do Instituto Mix! As portas das nossas turmas estão abertas hoje, com cursos práticos pra você crescer de verdade na carreira!',
     codaS: 's',
     codaR: 'ɻ',
     finalR: 'ɻ',
@@ -403,11 +478,11 @@ export const BRAZILIAN_ACCENT_SPECS: Record<BellaAccentId, RegionalPhonologySpec
     raiseInitialEs: true,
     yodBeforeFinalS: true,
     aspirateSBeforeDn: false,
-    baseSpeed: 0.99,
-    defaultWarmthWeight: 0.74,
-    defaultProsodyWeight: 0.70,
-    eqWarmthDb: 1.6,
-    eqAirDb: 1.3,
+    baseSpeed: 1.02,
+    defaultWarmthWeight: 0.66,
+    defaultProsodyWeight: 0.83,
+    eqWarmthDb: 1.3,
+    eqAirDb: 2.1,
   },
 };
 
@@ -424,9 +499,6 @@ export function listAccentsByMacroRegion(region: MacroRegionBrazil): RegionalPho
   return Object.values(BRAZILIAN_ACCENT_SPECS).filter((s) => s.macroRegion === region);
 }
 
-/**
- * Infers the most natural regional accent from an Instituto Mix unit or business_number_id.
- */
 export function inferAccentFromUnit(unitOrBusinessId: string, city?: string): BellaAccentId {
   const probe = `${unitOrBusinessId} ${city ?? ''}`
     .toLowerCase()
@@ -436,7 +508,13 @@ export function inferAccentFromUnit(unitOrBusinessId: string, city?: string): Be
   if (probe.includes('manaus') || probe.includes('belem') || probe.includes('amapa') || probe.includes('acre')) {
     return 'norte_manaus';
   }
-  if (probe.includes('criciuma') || probe.includes('veneza') || probe.includes('florianopolis') || probe.includes('joinville')) {
+  if (
+    probe.includes('passo de torres') ||
+    probe.includes('criciuma') ||
+    probe.includes('veneza') ||
+    probe.includes('florianopolis') ||
+    probe.includes('joinville')
+  ) {
     return 'sul_litoral';
   }
   if (probe.includes('porto alegre') || probe.includes('curitiba') || probe.includes('caxias') || probe.includes('londrina')) {
@@ -445,7 +523,12 @@ export function inferAccentFromUnit(unitOrBusinessId: string, city?: string): Be
   if (probe.includes('rio de janeiro') || probe.includes('niteroi')) {
     return 'sudeste_rj';
   }
-  if (probe.includes('belo horizonte') || probe.includes('uberlandia') || probe.includes('minas')) {
+  if (
+    probe.includes('ouro branco') ||
+    probe.includes('belo horizonte') ||
+    probe.includes('uberlandia') ||
+    probe.includes('minas')
+  ) {
     return 'sudeste_mg';
   }
   if (probe.includes('sao paulo') || probe.includes('campinas') || probe.includes('guarulhos')) {
@@ -457,7 +540,13 @@ export function inferAccentFromUnit(unitOrBusinessId: string, city?: string): Be
   if (probe.includes('salvador') || probe.includes('fortaleza') || probe.includes('bahia') || probe.includes('ceara')) {
     return 'nordeste_bahia';
   }
-  if (probe.includes('goiania') || probe.includes('brasilia') || probe.includes('cuiaba') || probe.includes('campo grande')) {
+  if (
+    probe.includes('posse') ||
+    probe.includes('goiania') ||
+    probe.includes('brasilia') ||
+    probe.includes('cuiaba') ||
+    probe.includes('campo grande')
+  ) {
     return 'centro_oeste';
   }
   return 'nacional';

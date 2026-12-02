@@ -1,10 +1,12 @@
 import { detectRuntimeMode } from './api.js';
 import { normalizePortugueseForTts } from '../voice/ptbr-g2p.js';
 import {
+  BELLA_INTONATION_SPECS,
   BRAZILIAN_ACCENT_SPECS,
   DEFAULT_BELLA_VOICE_SETTINGS,
   inferAccentFromUnit,
   type BellaAccentId,
+  type BellaIntonationId,
   type BellaVoiceSettings,
 } from '../voice/brazilian-accents.js';
 
@@ -16,12 +18,12 @@ export type NeuralEngineState = {
 
 type ManifestMap = Record<string, { file: string; slug: string; accentId?: BellaAccentId; normPreview: string }>;
 
-const STORAGE_KEY = 'bella_voice_regional_settings_v2';
+const STORAGE_KEY = 'bella_voice_teaser_aoede_v3';
 
 let audioCtx: AudioContext | null = null;
 let masterGain: GainNode | null = null;
 let warmthFilter: BiquadFilterNode | null = null;
-let airFilter: BiquadFilterNode | null = null;
+let presenceFilter: BiquadFilterNode | null = null;
 let activeSources: AudioBufferSourceNode[] = [];
 let manifestPromise: Promise<ManifestMap> | null = null;
 let workerInstance: Worker | null = null;
@@ -40,12 +42,17 @@ function loadPersistedSettings(): BellaVoiceSettings {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<BellaVoiceSettings>;
       if (parsed.accentId && BRAZILIAN_ACCENT_SPECS[parsed.accentId]) {
+        const intonId: BellaIntonationId =
+          parsed.intonationId && BELLA_INTONATION_SPECS[parsed.intonationId]
+            ? parsed.intonationId
+            : 'teaser_inauguracao';
         return {
           accentId: parsed.accentId,
+          intonationId: intonId,
           autoFollowUnit: parsed.autoFollowUnit ?? true,
-          intensity: Math.max(0, Math.min(100, Number(parsed.intensity ?? 72))),
+          intensity: Math.max(0, Math.min(100, Number(parsed.intensity ?? 75))),
           warmth: Math.max(0, Math.min(100, Number(parsed.warmth ?? 68))),
-          expressiveness: Math.max(0, Math.min(100, Number(parsed.expressiveness ?? 70))),
+          expressiveness: Math.max(0, Math.min(100, Number(parsed.expressiveness ?? 82))),
           speed: Math.max(0.85, Math.min(1.16, Number(parsed.speed ?? 1.0))),
         };
       }
@@ -60,7 +67,7 @@ let currentSettings: BellaVoiceSettings = loadPersistedSettings();
 
 let currentEngineState: NeuralEngineState = {
   state: 'studio-pack-ready',
-  detail: `Bella Neural Studio (-16 LUFS · ${BRAZILIAN_ACCENT_SPECS[currentSettings.accentId].shortBadge}) pronta`,
+  detail: `Bella Aoede 48 kHz (${BRAZILIAN_ACCENT_SPECS[currentSettings.accentId].shortBadge} · ${BELLA_INTONATION_SPECS[currentSettings.intonationId].shortLabel}) pronta`,
   progress: 100,
 };
 
@@ -84,9 +91,13 @@ export function getBellaVoiceSettings(): BellaVoiceSettings {
 export function updateBellaVoiceSettings(patch: Partial<BellaVoiceSettings>): BellaVoiceSettings {
   const nextAccent =
     patch.accentId && BRAZILIAN_ACCENT_SPECS[patch.accentId] ? patch.accentId : currentSettings.accentId;
+  const nextInton =
+    patch.intonationId && BELLA_INTONATION_SPECS[patch.intonationId]
+      ? patch.intonationId
+      : currentSettings.intonationId;
   const spec = BRAZILIAN_ACCENT_SPECS[nextAccent];
+  const inton = BELLA_INTONATION_SPECS[nextInton];
 
-  // When changing accent explicitly without overriding warmth/expressiveness, adopt the region's natural defaults
   const changedAccentOnly =
     patch.accentId &&
     patch.accentId !== currentSettings.accentId &&
@@ -95,6 +106,7 @@ export function updateBellaVoiceSettings(patch: Partial<BellaVoiceSettings>): Be
 
   currentSettings = {
     accentId: nextAccent,
+    intonationId: nextInton,
     autoFollowUnit: patch.autoFollowUnit ?? currentSettings.autoFollowUnit,
     intensity: Math.max(0, Math.min(100, Number(patch.intensity ?? currentSettings.intensity))),
     warmth: changedAccentOnly
@@ -115,7 +127,7 @@ export function updateBellaVoiceSettings(patch: Partial<BellaVoiceSettings>): Be
   applyDynamicEqToWebAudio();
   notifyState({
     ...currentEngineState,
-    detail: `Bella Neural (${spec.shortBadge} · -16 LUFS) pronta`,
+    detail: `Bella Aoede 48 kHz (${spec.shortBadge} · ${inton.shortLabel}) pronta`,
   });
   for (const cb of settingsListeners) cb({ ...currentSettings });
   return { ...currentSettings };
@@ -151,16 +163,18 @@ export function subscribeBellaEngine(
 }
 
 function applyDynamicEqToWebAudio() {
-  if (!warmthFilter || !airFilter) return;
+  if (!warmthFilter || !presenceFilter) return;
   const spec = BRAZILIAN_ACCENT_SPECS[currentSettings.accentId];
   const warmthBias = (currentSettings.warmth - 50) / 50; // -1..+1
-  warmthFilter.gain.value = spec.eqWarmthDb + warmthBias * 0.9;
-  airFilter.gain.value = spec.eqAirDb - warmthBias * 0.5;
+  const exprBias = (currentSettings.expressiveness - 50) / 50;
+  warmthFilter.gain.value = spec.eqWarmthDb * 0.45 + warmthBias * 0.9;
+  presenceFilter.gain.value = 0.8 + exprBias * 0.8 - warmthBias * 0.3;
 }
 
 function getAudioContext(): { ctx: AudioContext; gain: GainNode } {
   if (!audioCtx) {
-    audioCtx = new AudioContext({ sampleRate: 24000 });
+    // Native 48 kHz studio chain matching Passo de Torres, Posse & Ouro Branco teasers!
+    audioCtx = new AudioContext({ sampleRate: 48000 });
     masterGain = audioCtx.createGain();
 
     const hp = audioCtx.createBiquadFilter();
@@ -169,19 +183,29 @@ function getAudioContext(): { ctx: AudioContext; gain: GainNode } {
 
     warmthFilter = audioCtx.createBiquadFilter();
     warmthFilter.type = 'peaking';
-    warmthFilter.frequency.value = 215;
-    warmthFilter.Q.value = 1.1;
+    warmthFilter.frequency.value = 220;
+    warmthFilter.Q.value = 1.15;
 
-    airFilter = audioCtx.createBiquadFilter();
-    airFilter.type = 'highshelf';
-    airFilter.frequency.value = 4200;
+    presenceFilter = audioCtx.createBiquadFilter();
+    presenceFilter.type = 'peaking';
+    presenceFilter.frequency.value = 3700;
+    presenceFilter.Q.value = 1.1;
+
+    // Gentle commercial broadcast glue compressor
+    const comp = audioCtx.createDynamicsCompressor();
+    comp.threshold.value = -18;
+    comp.knee.value = 12;
+    comp.ratio.value = 2.2;
+    comp.attack.value = 0.01;
+    comp.release.value = 0.12;
 
     applyDynamicEqToWebAudio();
 
     masterGain.connect(hp);
     hp.connect(warmthFilter);
-    warmthFilter.connect(airFilter);
-    airFilter.connect(audioCtx.destination);
+    warmthFilter.connect(presenceFilter);
+    presenceFilter.connect(comp);
+    comp.connect(audioCtx.destination);
   } else {
     applyDynamicEqToWebAudio();
   }
@@ -217,9 +241,6 @@ async function getStudioManifest(): Promise<ManifestMap> {
   return manifestPromise;
 }
 
-/**
- * Stops Bella's neural voice playback immediately (< 20ms click-free fade) for Barge-In.
- */
 export function stopBellaAudio(): { elapsedRatio: number } {
   const elapsedMs = Math.max(0, Date.now() - playStartedAtMs);
   const ratio = Math.min(0.92, Math.max(0.12, elapsedMs / Math.max(900, totalScheduledDurationMs)));
@@ -265,19 +286,11 @@ function ensureBrowserWorker(): Worker {
 export function warmupBellaNeuralWorkerInBackground(): void {
   detectRuntimeMode().then((mode) => {
     if (mode !== 'browser-portable') return;
-    const worker = ensureBrowserWorker();
-    worker.postMessage({
-      type: 'warmup',
-      voiceBinUrl: resolveAssetUrl('voices/bella_signature.bin'),
-      studioHdBinUrl: resolveAssetUrl('voices/bella_studio_hd.bin'),
-    });
+    // Warm manifest immediately; WebGPU/WASM worker initializes lazily only for custom free-form text
+    getStudioManifest().catch(() => undefined);
   });
 }
 
-/**
- * Speaks any Portuguese utterance with Bella's custom neural voice + active Brazilian regional accent.
- * NEVER falls back to OS/browser SpeechSynthesis.
- */
 export async function speakBellaNeural(
   rawText: string,
   overrideSettings?: Partial<BellaVoiceSettings>,
@@ -290,6 +303,7 @@ export async function speakBellaNeural(
     ...overrideSettings,
   };
   const spec = BRAZILIAN_ACCENT_SPECS[effective.accentId] ?? BRAZILIAN_ACCENT_SPECS.nacional;
+  const inton = BELLA_INTONATION_SPECS[effective.intonationId] ?? BELLA_INTONATION_SPECS.teaser_inauguracao;
 
   const reqId = ++requestCounter;
   activeRequestId = reqId;
@@ -298,15 +312,20 @@ export async function speakBellaNeural(
   gain.gain.cancelScheduledValues(ctx.currentTime);
   gain.gain.setValueAtTime(1.0, ctx.currentTime);
 
-  // TIER 1: Instant < 25ms Studio-Mastered MP3 lookup (matches exact regional key!)
+  const mode = await detectRuntimeMode();
+
+  // TIER 1: Instant < 25ms 48 kHz Aoede Teaser Studio MP3!
   const normKey = normalizePortugueseForTts(rawText).toLowerCase();
   const hashKey = await sha1Hex14(normKey);
   const manifest = await getStudioManifest();
   const regionalManifestKey = `${effective.accentId}::${hashKey}`;
-  const isNearDefaultIntensity = effective.intensity >= 50 && effective.intensity <= 85;
-  const studioEntry = isNearDefaultIntensity
-    ? manifest[regionalManifestKey] ?? (effective.accentId === 'nacional' ? manifest[hashKey] : undefined)
-    : undefined;
+
+  // On portable GitHub Pages, always prefer any matching 48 kHz Aoede studio clip before falling back to WASM!
+  const studioEntry =
+    manifest[regionalManifestKey] ??
+    (mode === 'browser-portable' || effective.accentId === 'nacional' || effective.accentId === 'sul_litoral'
+      ? manifest[hashKey]
+      : undefined);
 
   if (studioEntry) {
     try {
@@ -316,18 +335,21 @@ export async function speakBellaNeural(
         const audioBuf = await ctx.decodeAudioData(arrBuf);
         if (activeRequestId !== reqId) return;
 
+        const intonRatio = inton.tempoMultiplier / BELLA_INTONATION_SPECS.teaser_inauguracao.tempoMultiplier;
+        const rate = Math.max(0.88, Math.min(1.14, effective.speed * intonRatio));
+
         const src = ctx.createBufferSource();
         src.buffer = audioBuf;
-        src.playbackRate.value = Math.max(0.88, Math.min(1.14, effective.speed));
+        src.playbackRate.value = rate;
         src.connect(gain);
         activeSources.push(src);
 
         playStartedAtMs = Date.now();
-        totalScheduledDurationMs = (audioBuf.duration / src.playbackRate.value) * 1000;
+        totalScheduledDurationMs = (audioBuf.duration / rate) * 1000;
         notifySpeaking(true);
         notifyState({
           state: 'studio-pack-ready',
-          detail: `Bella falando (${spec.shortBadge} · Studio -16 LUFS)`,
+          detail: `Bella Aoede falando (${spec.shortBadge} · ${inton.shortLabel})`,
           progress: 100,
         });
 
@@ -337,7 +359,7 @@ export async function speakBellaNeural(
             notifySpeaking(false);
             notifyState({
               state: 'studio-pack-ready',
-              detail: `Bella Neural (${spec.shortBadge} · -16 LUFS) pronta`,
+              detail: `Bella Aoede 48 kHz (${spec.shortBadge} · ${inton.shortLabel}) pronta`,
               progress: 100,
             });
           }
@@ -346,16 +368,15 @@ export async function speakBellaNeural(
         return;
       }
     } catch {
-      // Proceed to Tier 2 live regional neural synthesis
+      // Proceed to Tier 2 live synthesis
     }
   }
 
-  // TIER 2A: Local Node Server Warm Kokoro-82M Endpoint (/api/voice/tts)
-  const mode = await detectRuntimeMode();
+  // TIER 2A: Local Node Server (/api/voice/tts -> Live Aoede Teaser Engine @ 48 kHz!)
   if (mode === 'server') {
     notifyState({
       state: 'synthesizing',
-      detail: `Bella sintetizando em ${spec.shortBadge}...`,
+      detail: `Bella gerando locução Aoede (${spec.shortBadge} · ${inton.shortLabel})...`,
       progress: 100,
     });
     const res = await fetch('/api/voice/tts', {
@@ -364,6 +385,7 @@ export async function speakBellaNeural(
       body: JSON.stringify({
         text: rawText,
         accentId: effective.accentId,
+        intonationId: effective.intonationId,
         intensity: effective.intensity,
         warmth: effective.warmth,
         expressiveness: effective.expressiveness,
@@ -372,7 +394,7 @@ export async function speakBellaNeural(
     });
     notifyState({
       state: 'neural-ready',
-      detail: `Bella Neural ativa (${spec.shortBadge} · zero API)`,
+      detail: `Bella Aoede 48 kHz ativa (${spec.shortBadge})`,
       progress: 100,
     });
     if (!res.ok || activeRequestId !== reqId) return;
@@ -400,7 +422,7 @@ export async function speakBellaNeural(
     return;
   }
 
-  // TIER 2B: Portable Browser Web Worker (WebGPU / WASM Kokoro-82M sentence-streaming with regional G2P + 256-D morphing!)
+  // TIER 2B: Portable Browser Web Worker (af_aoede + pf_dora WebGPU/WASM fallback for custom phrases on static Pages)
   const worker = ensureBrowserWorker();
   let scheduledTime = ctx.currentTime;
   let accumDurationMs = 0;
@@ -422,13 +444,13 @@ export async function speakBellaNeural(
       if (data.state === 'loading') {
         notifyState({
           state: 'loading-neural-worker',
-          detail: `Carregando modelo neural Bella (${data.device?.toUpperCase()}) ${data.progress ?? 0}%`,
+          detail: `Carregando motor offline Bella (${data.device?.toUpperCase()}) ${data.progress ?? 0}%`,
           progress: data.progress ?? 10,
         });
       } else if (data.state === 'ready') {
         notifyState({
           state: 'neural-ready',
-          detail: `Bella Neural pronta (${spec.shortBadge} · ${data.device?.toUpperCase()})`,
+          detail: `Bella Aoede pronta (${spec.shortBadge})`,
           progress: 100,
         });
       }
@@ -472,7 +494,7 @@ export async function speakBellaNeural(
           notifySpeaking(false);
           notifyState({
             state: 'neural-ready',
-            detail: `Bella Neural ativa (${spec.shortBadge} · Zero API)`,
+            detail: `Bella Aoede 48 kHz (${spec.shortBadge}) pronta`,
             progress: 100,
           });
         }
@@ -484,7 +506,7 @@ export async function speakBellaNeural(
 
   notifyState({
     state: 'synthesizing',
-    detail: `Bella sintetizando sotaque ${spec.shortBadge}...`,
+    detail: `Bella sintetizando frase livre (${spec.shortBadge})...`,
     progress: 100,
   });
 

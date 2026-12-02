@@ -855,6 +855,7 @@ export function createApiApp(
       }
       const wavBuffer = await synthesizeBellaNeuralWav(text, {
         accentId: req.body?.accentId,
+        intonationId: req.body?.intonationId,
         intensity: req.body?.intensity,
         warmth: req.body?.warmth,
         expressiveness: req.body?.expressiveness,

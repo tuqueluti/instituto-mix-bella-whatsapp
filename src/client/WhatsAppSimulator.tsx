@@ -83,8 +83,8 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
     {
       id: 'init-1',
       role: 'event',
-      modality: 'Bella Neural',
-      text: 'Voz Neural da Bella v2 ativa (Kokoro-82M · p_real 0.98 · 10 sotaques regionais do Brasil · 100% sem chave de API). Escolha o sotaque acima ou ligue para ouvir!',
+      modality: 'Bella Aoede 48 kHz',
+      text: 'Voz e entonação oficial dos teasers de inauguração (Passo de Torres/SC, Posse/GO e Ouro Branco/MG · Aoede 48 kHz · sorriso na voz + 10 sotaques do Brasil). Clique em Demo, escolha a região ou ligue para ouvir!',
       time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
     },
   ]);

@@ -292,6 +292,10 @@ export function normalizePortugueseForTts(raw: string): string {
   const s = raw
     .replace(/\*\*/g, '')
     .replace(/\[DEMO\]\s*/gi, '')
+    .replace(/\(referência nacional de ([^)]+)\)/gi, ', com duração média de $1')
+    .replace(/\(duração nacional de referência:\s*([^)]+)\)/gi, ', com duração média de $1')
+    .replace(/\bmanha\b/gi, 'manhã')
+    .replace(/\bPasso de Torres\b/gi, 'Passo de Tôrris')
     .replace(/https?:\/\/[^\s)]+/gi, 'no link oficial aqui na conversa')
     .replace(/America\/Sao_Paulo/gi, 'horário de Brasília')
     .replace(/America\/Manaus/gi, 'horário de Manaus')
