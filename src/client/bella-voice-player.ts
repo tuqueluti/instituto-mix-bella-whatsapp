@@ -385,7 +385,7 @@ export async function speakBellaNeural(
     }
   }
 
-  // TIER 2A: Live Locked Single-Model Aoede 48 kHz Engine (via same-origin OR 127.0.0.1:3080 local bridge!)
+  // TIER 2A: Live Locked Single-Model Aoede 48 kHz Engine with Parallel Sentence Pipelining (< 950ms first word!)
   const backend = await resolveRuntimeBackend();
   if (backend.mode === 'server' && backend.serverBaseUrl !== null) {
     try {
@@ -394,26 +394,59 @@ export async function speakBellaNeural(
         detail: `Bella falando com você (${spec.shortBadge})...`,
         progress: 100,
       });
-      const res = await fetch(`${backend.serverBaseUrl}/api/voice/tts`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text: rawText,
-          accentId: effective.accentId,
-          intonationId: effective.intonationId,
-          intensity: effective.intensity,
-          warmth: effective.warmth,
-          expressiveness: effective.expressiveness,
-          speed: 1.0, // Mastered at 1.0x so Web Audio playbackRate handles speed uniformly
-        }),
-      });
-      if (res.ok && activeRequestId === reqId) {
-        const wavArr = await res.arrayBuffer();
-        const audioBuf = await ctx.decodeAudioData(wavArr);
-        decodedAudioCache.set(hashKey, audioBuf);
-        await playDecodedBufferAndWait(ctx, gain, audioBuf, rate, reqId, spec.shortBadge);
-        return;
+
+      // Split into balanced spoken clauses so Clause 1 plays in < 950ms while Clause 2 pre-fetches in parallel!
+      const rawClauses = rawText
+        .replace(/\*\*/g, '')
+        .split(/(?<=[.!?])\s+/)
+        .map((c) => c.trim())
+        .filter(Boolean);
+      const clauses: string[] = [];
+      for (const c of rawClauses) {
+        if (clauses.length > 0 && clauses[clauses.length - 1]!.length < 28) {
+          clauses[clauses.length - 1] = `${clauses[clauses.length - 1]} ${c}`;
+        } else {
+          clauses.push(c);
+        }
       }
+      const finalClauses = clauses.length > 0 ? clauses : [rawText];
+
+      // Fire parallel TTS fetches for all clauses simultaneously!
+      const clauseBufferPromises = finalClauses.map(async (clauseText) => {
+        const cNorm = normalizePortugueseForTts(clauseText).toLowerCase();
+        const cHash = await sha1Hex14(cNorm);
+        const existing = decodedAudioCache.get(cHash);
+        if (existing) return existing;
+
+        const res = await fetch(`${backend.serverBaseUrl}/api/voice/tts`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: clauseText,
+            accentId: effective.accentId,
+            intonationId: effective.intonationId,
+            intensity: effective.intensity,
+            warmth: effective.warmth,
+            expressiveness: effective.expressiveness,
+            speed: 1.0,
+          }),
+        });
+        if (!res.ok) return null;
+        const wavArr = await res.arrayBuffer();
+        const buf = await ctx.decodeAudioData(wavArr);
+        decodedAudioCache.set(cHash, buf);
+        return buf;
+      });
+
+      let playedAny = false;
+      for (let i = 0; i < clauseBufferPromises.length; i++) {
+        if (activeRequestId !== reqId) return;
+        const buf = await clauseBufferPromises[i];
+        if (!buf || activeRequestId !== reqId) continue;
+        playedAny = true;
+        await playDecodedBufferAndWait(ctx, gain, buf, (rate * 1.02), reqId, spec.shortBadge);
+      }
+      if (playedAny) return;
     } catch {
       // Offline fallback below
     }

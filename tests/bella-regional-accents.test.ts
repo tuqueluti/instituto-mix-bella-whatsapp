@@ -136,6 +136,17 @@ describe('Bella Neural Voice Engine · Sotaques Regionais do Brasil e Sandhi Con
     // Turn 7: warm human thanks
     expect(replies[6]).toContain('feliz em ajudar');
 
+    // Regression check: casual words ("trabalho", "práticas", "dia") NEVER hijack active Confeitaria course!
+    const followUpPractical = await handleConversationTurn(db, {
+      contactWaId: '5548998881234',
+      contactName: 'Juliana',
+      businessNumberId: 'bnum-criciuma',
+      modality: 'text',
+      text: 'trabalho o dia todo, como funcionam as aulas práticas?',
+    });
+    expect(followUpPractical.replyText).toContain('Confeitaria');
+    expect(followUpPractical.replyText).not.toContain('Boa escolha para comparar');
+
     await db.close();
   });
 });

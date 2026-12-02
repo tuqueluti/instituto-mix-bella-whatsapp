@@ -159,6 +159,68 @@ const STOPWORDS = new Set([
   'estou',
   'vou',
   'ficar',
+  'pratica',
+  'praticas',
+  'pratico',
+  'tempo',
+  'dura',
+  'duracao',
+  'meses',
+  'aula',
+  'aulas',
+  'trabalho',
+  'dia',
+  'todo',
+  'toda',
+  'todos',
+  'todas',
+  'vida',
+  'zero',
+  'comecar',
+  'comeco',
+  'nunca',
+  'fiz',
+  'atendimento',
+  'ajudar',
+  'ajuda',
+  'pessoa',
+  'pessoas',
+  'mercado',
+  'dinheiro',
+  'renda',
+  'extra',
+  'casa',
+  'certificado',
+  'diploma',
+  'material',
+  'materiais',
+  'apostila',
+  'idade',
+  'anos',
+  'filho',
+  'filha',
+  'parcela',
+  'parcelar',
+  'cartao',
+  'boleto',
+  'endereco',
+  'visitar',
+  'conhecer',
+  'otimo',
+  'legal',
+  'gostei',
+  'perfeito',
+  'obrigado',
+  'obrigada',
+  'valeu',
+  'tudo',
+  'bem',
+  'bom',
+  'boa',
+  'bella',
+  'bela',
+  'instituto',
+  'mix',
 ]);
 
 const SEMANTIC_SYNONYMS: Array<{ terms: string[]; targetIds: string[]; boost: number; label: string }> = [
@@ -375,13 +437,14 @@ export async function buscarFormacoes(
   scored.sort((a, b) => b.score - a.score);
   const topCandidates = scored.slice(0, input.limit);
 
-  // Detect genuine cross-line collisions only when a runner-up in another line is competitively close in score
+  // Detect genuine cross-line collisions only when top1 is a strong match (score >= 28) and a runner-up in another line is competitively close
   const top1 = topCandidates[0];
-  const competitiveOtherLine = top1
-    ? topCandidates
-        .slice(1, 4)
-        .find((c) => c.formation.line !== top1.formation.line && c.score >= top1.score * 0.72)
-    : undefined;
+  const competitiveOtherLine =
+    top1 && top1.score >= 28
+      ? topCandidates
+          .slice(1, 4)
+          .find((c) => c.formation.line !== top1.formation.line && c.score >= top1.score * 0.72)
+      : undefined;
   const distinctLines = competitiveOtherLine && top1
     ? new Set([top1.formation.line, competitiveOtherLine.formation.line])
     : new Set<string>();

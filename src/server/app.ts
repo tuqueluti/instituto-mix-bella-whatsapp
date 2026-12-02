@@ -23,6 +23,7 @@ import {
 import { handleConversationTurn } from '../services/attendant-engine.js';
 import { evaluateAndApplyBargeIn, getGeminiLiveAdapterStatus } from '../voice/gateway.js';
 import { synthesizeBellaNeuralWav } from '../voice/node-neural-tts.js';
+import { transcribeBellaUserAudio } from '../voice/node-neural-stt.js';
 
 export interface AuthenticatedOperator {
   id: string;
@@ -85,7 +86,7 @@ export function createApiApp(
 
   app.use(
     express.json({
-      limit: '2mb',
+      limit: '10mb',
       verify: (req: Request, _res, buf) => {
         req.rawBodyBuffer = Buffer.from(buf);
       },
@@ -858,6 +859,21 @@ export function createApiApp(
     res.json({ ok: true });
   });
 
+  // --- TRANSCRIÇÃO DE ÁUDIO REAL DO MICROFONE (PT-BR) ---
+  app.post('/api/voice/stt', async (req, res) => {
+    try {
+      const audioBase64 = String(req.body?.audioBase64 ?? '').trim();
+      const mimeType = String(req.body?.mimeType ?? 'audio/webm').trim();
+      const out = await transcribeBellaUserAudio({ audioBase64, mimeType });
+      res.json(out);
+    } catch (err) {
+      res.status(500).json({
+        transcript: '',
+        error: err instanceof Error ? err.message : 'Falha na transcrição de voz.',
+      });
+    }
+  });
+
   // --- SÍNTESE NEURAL LOCAL DA BELLA (KOKORO-82M PT-BR + SOTAQUES REGIONAIS · ZERO API KEY) ---
   app.post('/api/voice/tts', async (req, res) => {
     try {
@@ -908,6 +924,23 @@ export function createApiApp(
     });
 
     res.json(out);
+  });
+
+  app.post('/api/simulator/reset', async (req, res) => {
+    const { contactWaId = '5548999770011', businessNumberId = 'bnum-criciuma' } = req.body ?? {};
+    const cRes = await db.query<{ id: string }>('select id from contacts where wa_id = $1', [String(contactWaId)]);
+    if (cRes.rows[0]) {
+      await db.query(
+        `update conversations set status = 'closed', handler_mode = 'bot', updated_at = now()
+         where contact_id = $1 and (business_number_id = $2 or $2 = '')`,
+        [cRes.rows[0].id, String(businessNumberId)],
+      );
+      await db.query(
+        `update contact_preferences set active = false where contact_id = $1`,
+        [cRes.rows[0].id],
+      );
+    }
+    res.json({ ok: true });
   });
 
   app.post('/api/simulator/permission-decision', async (req, res) => {

@@ -39,14 +39,16 @@ export async function resolveRuntimeBackend(): Promise<RuntimeResolution> {
         };
       }
 
-      // 2. Local bridge on 127.0.0.1:3080 (allows GitHub Pages on Luti's PC to use live Aoede 48kHz + Gemini Brain!)
-      const localBridge = await probeHealthEndpoint('http://127.0.0.1:3080', 1100);
+      // 2. Local bridge on 127.0.0.1:3080 (allows GitHub Pages on Luti's PC to use live Aoede + Gemini 3.5 Flash Lite + STT!)
+      // Note: On HTTPS pages (GitHub Pages), ws://127.0.0.1 is blocked as Mixed Content by Chromium, so keep voiceWsUrl null to route call turns cleanly over HTTP CORS!
+      const localBridge = await probeHealthEndpoint('http://127.0.0.1:3080', 950);
       if (localBridge.ok) {
         const gwPort = localBridge.voiceGatewayPort ?? 3081;
+        const canUseWs = window.location.protocol !== 'https:';
         return {
           mode: 'server',
           serverBaseUrl: 'http://127.0.0.1:3080',
-          voiceWsUrl: `ws://127.0.0.1:${gwPort}/ws/voice`,
+          voiceWsUrl: canUseWs ? `ws://127.0.0.1:${gwPort}/ws/voice` : null,
         };
       }
 

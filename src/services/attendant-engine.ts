@@ -866,8 +866,11 @@ export async function handleConversationTurn(
       });
     }
 
-    const topCandidate = searchResult?.candidates[0]?.formation ?? null;
-    const secondCandidate = searchResult?.candidates[1]?.formation ?? null;
+    const rawTop = searchResult?.candidates[0];
+    const rawSecond = searchResult?.candidates[1];
+    // Require strong semantic/title match (score >= 24) so casual conversational words never hijack the active course!
+    const topCandidate = rawTop && rawTop.score >= 24 ? rawTop.formation : null;
+    const secondCandidate = rawSecond && rawSecond.score >= 24 ? rawSecond.formation : null;
 
     // Detect comparison / switch between previous formation and new formation (e.g. Confeitaria -> Panificação!)
     let previousFormation: FormationRecord | null = null;

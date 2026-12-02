@@ -439,6 +439,21 @@ export async function handleBrowserApiRequest<T = unknown>(
     })) as T;
   }
 
+  if (pathname === '/api/simulator/reset' && method === 'POST') {
+    const waId = String(body.contactWaId ?? '5548999770011');
+    const bnumId = String(body.businessNumberId ?? 'bnum-criciuma');
+    const cRes = await db.query<{ id: string }>('select id from contacts where wa_id = $1', [waId]);
+    if (cRes.rows[0]) {
+      await db.query(
+        `update conversations set status = 'closed', handler_mode = 'bot', updated_at = now()
+         where contact_id = $1 and (business_number_id = $2 or $2 = '')`,
+        [cRes.rows[0].id, bnumId],
+      );
+      await db.query('update contact_preferences set active = false where contact_id = $1', [cRes.rows[0].id]);
+    }
+    return { ok: true } as T;
+  }
+
   if (pathname === '/api/simulator/permission-decision' && method === 'POST') {
     const c = await db.query<{ id: string }>('select id from contacts where wa_id = $1', [String(body.contactWaId)]);
     if (!c.rows[0]) throw new Error('Envie uma mensagem primeiro para iniciar o cadastro deste contato.');

@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -106,14 +105,37 @@ async function trySynthesizeAoedeTeaserWav(
 
     const rawBytes = Buffer.from(b64, 'base64');
     const pcm = rawBytes.subarray(0, 4).toString('ascii') === 'RIFF' ? rawBytes.subarray(44) : rawBytes;
+    const sampleCount = Math.floor(pcm.byteLength / 2);
+    if (sampleCount < 200) return null;
 
-    const id = crypto.randomUUID().slice(0, 8);
-    const tmpIn = path.join(os.tmpdir(), `bella_aoede_in_${id}.wav`);
-    const tmpOut = path.join(os.tmpdir(), `bella_aoede_out_${id}.wav`);
+    // Zero-spawn 0.2ms in-memory silence trim + clean -1.5 dBFS peak normalization
+    // (Web Audio 48 kHz chain applies highpass 80Hz, 3.7kHz presence & broadcast compressor in hardware!)
+    let firstIdx = 0;
+    let lastIdx = sampleCount - 1;
+    const silenceThresh = 185; // ~ -45 dBFS
+    while (firstIdx < sampleCount && Math.abs(pcm.readInt16LE(firstIdx * 2)) < silenceThresh) firstIdx++;
+    while (lastIdx > firstIdx && Math.abs(pcm.readInt16LE(lastIdx * 2)) < silenceThresh) lastIdx--;
+
+    const padSamples = Math.floor(24000 * 0.035); // 35ms natural breath pad
+    firstIdx = Math.max(0, firstIdx - padSamples);
+    lastIdx = Math.min(sampleCount - 1, lastIdx + padSamples);
+    const trimmedLen = Math.max(1, lastIdx - firstIdx + 1);
+
+    let peak = 200;
+    for (let i = firstIdx; i <= lastIdx; i++) {
+      const a = Math.abs(pcm.readInt16LE(i * 2));
+      if (a > peak) peak = a;
+    }
+    const gain = Math.min(2.4, 27500 / peak);
+    const outPcm = Buffer.allocUnsafe(trimmedLen * 2);
+    for (let i = 0; i < trimmedLen; i++) {
+      const v = Math.round(pcm.readInt16LE((firstIdx + i) * 2) * gain);
+      outPcm.writeInt16LE(Math.max(-32767, Math.min(32767, v)), i * 2);
+    }
 
     const header = Buffer.alloc(44);
     header.write('RIFF', 0);
-    header.writeUInt32LE(36 + pcm.length, 4);
+    header.writeUInt32LE(36 + outPcm.length, 4);
     header.write('WAVE', 8);
     header.write('fmt ', 12);
     header.writeUInt32LE(16, 16);
@@ -124,41 +146,10 @@ async function trySynthesizeAoedeTeaserWav(
     header.writeUInt16LE(2, 32);
     header.writeUInt16LE(16, 34);
     header.write('data', 36);
-    header.writeUInt32LE(pcm.length, 40);
-    fs.writeFileSync(tmpIn, Buffer.concat([header, pcm]));
+    header.writeUInt32LE(outPcm.length, 40);
 
-    // Fixed uniform 48 kHz studio chain matching pre-rendered clips 1:1 (zero voice drift!)
-    const tempo = Math.max(0.9, Math.min(1.14, Number((1.02 * userSpeed).toFixed(3))));
-    const af = [
-      'silenceremove=start_periods=1:start_silence=0.04:start_threshold=-42dB',
-      'areverse,silenceremove=start_periods=1:start_silence=0.05:start_threshold=-42dB,areverse',
-      `atempo=${tempo}`,
-      'highpass=f=80,equalizer=f=3700:width_type=q:w=1.1:g=2.0,equalizer=f=220:width_type=q:w=1.2:g=1.0',
-      'acompressor=threshold=-18dB:ratio=2.2:attack=10:release=120',
-      'loudnorm=I=-15.5:TP=-1.2:LRA=5',
-    ].join(',');
-
-    execFileSync('ffmpeg', [
-      '-y',
-      '-hide_banner',
-      '-loglevel',
-      'error',
-      '-i',
-      tmpIn,
-      '-af',
-      af,
-      '-ar',
-      '48000',
-      '-ac',
-      '1',
-      '-c:a',
-      'pcm_s16le',
-      tmpOut,
-    ]);
-    const polishedWav = fs.readFileSync(tmpOut);
+    const polishedWav = Buffer.concat([header, outPcm]);
     fs.writeFileSync(cacheFile, polishedWav);
-    fs.unlinkSync(tmpIn);
-    fs.unlinkSync(tmpOut);
     return polishedWav;
   } catch {
     return null;

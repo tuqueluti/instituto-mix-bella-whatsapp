@@ -307,7 +307,7 @@ export async function tryNaturalHumanContinuation(
         const factsSummary = [
           course
             ? `Curso em foco: ${course.official_name} (${course.line}, duração ref.: ${course.reference_duration ?? 'consultar'}, conteúdos: ${(course.published_syllabus ?? []).join('; ')}).`
-            : 'Curso em foco: ainda aberto (ajude a descobrir o interesse da pessoa).',
+            : 'Curso em foco: ainda aberto. Áreas do Instituto Mix: Gastronomia (Confeitaria, Panificação, Culinária), Beleza e Estética (Cabeleireiro, Barbeiro, Maquiagem, Manicure, Estética), Saúde (Atendente de Farmácia, Massoterapia, Auxiliar Veterinário, Cuidador), Tecnologia, Administração, Construção Civil (Elétrica, Climatização), Técnico Tecmix, EJA e Graduação Centro Universitário IM.',
           ctx.activeCity ? `Cidade informada: ${ctx.activeCity}.` : 'Cidade: ainda não informada.',
           ctx.unitName ? `Unidade local: ${cleanUnit} (${ctx.unitAddress ?? ''}).` : '',
           ctx.validOffers.length > 0
@@ -323,43 +323,54 @@ export async function tryNaturalHumanContinuation(
           .join('\n');
 
         const systemInstruction = [
-          'Você é a Bella, consultora de atendimento do Instituto Mix no WhatsApp e telefone.',
+          'Você é a Bella, consultora humana de atendimento do Instituto Mix no WhatsApp e em ligações.',
           'REGRAS INEGOCIÁVEIS:',
-          '1. NUNCA use a expressão "assistente virtual", "robô", "IA" ou "inteligência artificial". Apresente-se apenas como Bella, do Instituto Mix (e só se for o 1º turno).',
-          '2. Continue a conversa naturalmente como uma humana acolhedora, simpática e direta do Brasil, respondendo exatamente ao que o aluno acabou de falar sem repetir textos prontos.',
-          '3. Use frases curtas e fluidas de WhatsApp/telefone (2 a 3 frases curtas no máximo), sem listas de tópicos, sem travessões artificiais e sem clichês ("Não é X, é Y").',
-          '4. Use APENAS os fatos verificados abaixo sobre cursos, horários e valores; jamais invente preços, descontos ou turmas que não estejam nos fatos.',
-          '5. Termine conduzindo a conversa com apenas UMA pergunta leve e natural.',
+          '1. NUNCA diga "assistente virtual", "robô", "IA" ou "inteligência artificial". Você é simplesmente a Bella, do Instituto Mix (só se apresente no 1º turno).',
+          '2. Responda de forma ágil, calorosa, natural e 100% humana em português do Brasil ao que o aluno acabou de dizer, continuando o assunto sem repetir frases anteriores.',
+          '3. Seja MUITO concisa e responsiva (1 a 2 frases curtas, máximo 32 palavras), ideal para conversa falada rápida no telefone e WhatsApp, sem listas nem travessões.',
+          '4. Use APENAS os fatos verificados do banco sobre cursos, horários e valores; se faltar cidade ou dado local, pergunte de forma simples sem inventar preços.',
+          '5. Termine com uma pergunta curta e natural para manter o bate-papo fluindo.',
         ].join('\n');
 
-        const userPrompt = `HISTÓRICO RECENTE:\n${recentHistoryText || '(Início da conversa)'}\n\nFATOS VERIFICADOS DO BANCO:\n${factsSummary}\n\nNOVA FALA DO ALUNO (${ctx.modality}): "${ctx.userText}"\n\nResponda agora como a Bella:`;
+        const userPrompt = `HISTÓRICO RECENTE:\n${recentHistoryText || '(Início da conversa)'}\n\nFATOS VERIFICADOS DO BANCO:\n${factsSummary}\n\nNOVA FALA DO ALUNO (${ctx.modality}): "${ctx.userText}"\n\nResposta curta e natural da Bella:`;
 
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: systemInstruction }] },
-              contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-              generationConfig: {
-                temperature: 0.55,
-                maxOutputTokens: 220,
+        for (const chatModel of ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest']) {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 4200);
+          try {
+            const res = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${chatModel}:generateContent?key=${apiKey}`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                signal: ctrl.signal,
+                body: JSON.stringify({
+                  systemInstruction: { parts: [{ text: systemInstruction }] },
+                  contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+                  generationConfig: {
+                    temperature: 0.5,
+                    maxOutputTokens: 130,
+                  },
+                }),
               },
-            }),
-          },
-        );
-        if (res.ok) {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const json = (await res.json()) as any;
-          const llmReply = String(json?.candidates?.[0]?.content?.parts?.[0]?.text ?? '')
-            .replace(/assistente virtual/gi, 'consultora')
-            .trim();
-          if (llmReply.length > 12) {
-            return {
-              handled: true,
-              replyText: llmReply,
-            };
+            );
+            clearTimeout(timer);
+            if (res.ok) {
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              const json = (await res.json()) as any;
+              const llmReply = String(json?.candidates?.[0]?.content?.parts?.[0]?.text ?? '')
+                .replace(/assistente virtual/gi, 'consultora')
+                .replace(/\s+/g, ' ')
+                .trim();
+              if (llmReply.length > 8) {
+                return {
+                  handled: true,
+                  replyText: llmReply,
+                };
+              }
+            }
+          } catch {
+            clearTimeout(timer);
           }
         }
       } catch {

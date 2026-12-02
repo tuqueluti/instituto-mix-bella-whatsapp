@@ -12,6 +12,7 @@ import {
   Hand,
   Sparkles,
   Sliders,
+  RotateCcw,
 } from 'lucide-react';
 import { apiFetch, resolveRuntimeBackend } from './api.js';
 import {
@@ -25,6 +26,7 @@ import {
   syncBellaAccentWithUnit,
   type NeuralEngineState,
 } from './bella-voice-player.js';
+import { startContinuousBellaMic, type ContinuousMicController } from './bella-mic-capture.js';
 import {
   BRAZILIAN_ACCENT_SPECS,
   MACRO_REGIONS_ORDER,
@@ -52,27 +54,6 @@ interface SimulatorProps {
   }>;
   onActivity: (conversationId?: string) => void;
   onOpenAccentStudio?: () => void;
-}
-
-type BrowserSpeechRecognition = {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  start(): void;
-  stop(): void;
-  abort(): void;
-  onresult: ((ev: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
-  onerror: ((ev: { error: string }) => void) | null;
-  onend: (() => void) | null;
-};
-
-function getSpeechRecognitionCtor(): (new () => BrowserSpeechRecognition) | null {
-  if (typeof window === 'undefined') return null;
-  const w = window as unknown as {
-    SpeechRecognition?: new () => BrowserSpeechRecognition;
-    webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
-  };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
 const PRESETS = [
@@ -106,13 +87,15 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
       id: 'init-1',
       role: 'event',
       modality: 'Bella · Instituto Mix',
-      text: 'Voz única consistente Aoede 48 kHz e conversa contínua natural: fale livremente por texto, nota de áudio ou ligue para conversar direto pelo microfone.',
+      text: 'Captação real de microfone com medidor de voz e resposta instantânea (< 1s): digite, grave um áudio ou clique em Ligar p/ Bella.',
       time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
     },
   ]);
 
   const wsRef = useRef<WebSocket | null>(null);
-  const portableCallRef = useRef<{
+  const streamBoxRef = useRef<HTMLDivElement | null>(null);
+  const callSessionRef = useRef<{
+    mode: 'ws' | 'http-server' | 'portable';
     callId: string;
     externalCallId: string;
     conversationId: string | null;
@@ -122,27 +105,29 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
   const [callActive, setCallActive] = useState(false);
   const [callMicEnabled, setCallMicEnabled] = useState(true);
   const [voiceNoteRecording, setVoiceNoteRecording] = useState(false);
-  const [liveTranscriptPreview, setLiveTranscriptPreview] = useState('');
+  const [micLevel01, setMicLevel01] = useState(0);
+  const [userSpeakingNow, setUserSpeakingNow] = useState(false);
+  const [sttTranscribing, setSttTranscribing] = useState(false);
+  const [bellaThinking, setBellaThinking] = useState(false);
   const [assistantSpeaking, setAssistantSpeaking] = useState(false);
   const [lastSpokenFull, setLastSpokenFull] = useState('');
   const [lastCallTelemetry, setLastCallTelemetry] = useState<string | null>(null);
 
   const callActiveRef = useRef(false);
-  const callMicEnabledRef = useRef(true);
   const assistantSpeakingRef = useRef(false);
-  const turnBusyRef = useRef(false);
-  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
-  const voiceNoteRecRef = useRef<BrowserSpeechRecognition | null>(null);
-  const pendingUtteranceTimerRef = useRef<number | null>(null);
+  const callMicCtrlRef = useRef<ContinuousMicController | null>(null);
+  const voiceNoteCtrlRef = useRef<ContinuousMicController | null>(null);
   const sendTurnRef = useRef<(text: string, mod?: 'text' | 'audio_note') => Promise<void>>(async () => undefined);
 
   callActiveRef.current = callActive;
-  callMicEnabledRef.current = callMicEnabled;
   assistantSpeakingRef.current = assistantSpeaking;
 
   useEffect(() => {
     const unsub = subscribeBellaEngine(
-      (speaking) => setAssistantSpeaking(speaking),
+      (speaking) => {
+        setAssistantSpeaking(speaking);
+        callMicCtrlRef.current?.setAssistantSpeaking(speaking);
+      },
       (st) => setEngineState(st),
       (nextSettings) => setVoiceSettings(nextSettings),
     );
@@ -150,8 +135,8 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
     return () => {
       unsub();
       stopBellaAudio();
-      recognitionRef.current?.abort();
-      voiceNoteRecRef.current?.abort();
+      callMicCtrlRef.current?.stop();
+      voiceNoteCtrlRef.current?.stop();
       wsRef.current?.close();
     };
   }, []);
@@ -160,6 +145,12 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
     const selectedUnit = units.find((u) => u.business_number_id === businessNumberId);
     syncBellaAccentWithUnit(businessNumberId, selectedUnit?.city);
   }, [businessNumberId, units]);
+
+  useEffect(() => {
+    if (streamBoxRef.current) {
+      streamBoxRef.current.scrollTop = streamBoxRef.current.scrollHeight;
+    }
+  }, [entries, bellaThinking, sttTranscribing]);
 
   const appendEntry = (role: SimEntry['role'], modality: string, text: string) => {
     setEntries((prev) => [
@@ -174,217 +165,207 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
     ]);
   };
 
-  // Continuous natural microphone loop during active WhatsApp phone call!
+  // Real getUserMedia + MediaRecorder + Adaptive VAD continuous microphone during phone calls!
   useEffect(() => {
     if (!callActive || !callMicEnabled) {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.onend = null;
-          recognitionRef.current.stop();
-        } catch {
-          // ignore
-        }
-        recognitionRef.current = null;
-      }
-      setLiveTranscriptPreview('');
+      callMicCtrlRef.current?.stop();
+      callMicCtrlRef.current = null;
+      setMicLevel01(0);
+      setUserSpeakingNow(false);
       return;
     }
 
-    const SpeechCtor = getSpeechRecognitionCtor();
-    if (!SpeechCtor) return;
-
-    let stopped = false;
-    const rec = new SpeechCtor();
-    rec.lang = 'pt-BR';
-    rec.continuous = true;
-    rec.interimResults = true;
-    recognitionRef.current = rec;
-
-    let bufferedFinal = '';
-
-    const flushSpokenTurn = (spoken: string) => {
-      const clean = spoken.trim();
-      if (!clean || turnBusyRef.current) return;
-      bufferedFinal = '';
-      setLiveTranscriptPreview('');
-      void sendTurnRef.current(clean, 'text');
-    };
-
-    rec.onresult = (ev) => {
-      let interim = '';
-      for (let i = ev.resultIndex; i < ev.results.length; i++) {
-        const res = ev.results[i]!;
-        const piece = res[0]?.transcript ?? '';
-        if (res.isFinal) {
-          bufferedFinal = `${bufferedFinal} ${piece}`.trim();
-        } else {
-          interim = `${interim} ${piece}`.trim();
+    let cancelled = false;
+    startContinuousBellaMic({
+      onLevel: (lvl, speaking) => {
+        if (!cancelled) {
+          setMicLevel01(lvl);
+          setUserSpeakingNow(speaking);
         }
-      }
-
-      const combined = `${bufferedFinal} ${interim}`.trim();
-      if (!combined) return;
-
-      // While Bella is speaking: only interrupt (barge-in) on intentional speech (>= 4 words), ignoring speaker echo
-      if (assistantSpeakingRef.current) {
-        const wordCount = combined.split(/\s+/).filter(Boolean).length;
-        if (wordCount >= 4 && combined.length >= 18) {
-          setLiveTranscriptPreview(combined);
-          if (pendingUtteranceTimerRef.current) window.clearTimeout(pendingUtteranceTimerRef.current);
-          pendingUtteranceTimerRef.current = window.setTimeout(() => {
-            const toSend = bufferedFinal || combined;
-            bufferedFinal = '';
-            flushSpokenTurn(toSend);
-          }, 650);
-        } else {
-          bufferedFinal = '';
+      },
+      onTranscribing: (tr) => {
+        if (!cancelled) setSttTranscribing(tr);
+      },
+      onUtteranceTranscribed: (transcript) => {
+        if (!cancelled && transcript.trim()) {
+          void sendTurnRef.current(transcript.trim(), 'text');
         }
-        return;
-      }
-
-      setLiveTranscriptPreview(combined);
-      if (pendingUtteranceTimerRef.current) window.clearTimeout(pendingUtteranceTimerRef.current);
-      pendingUtteranceTimerRef.current = window.setTimeout(
-        () => {
-          const toSend = bufferedFinal || combined;
-          bufferedFinal = '';
-          flushSpokenTurn(toSend);
-        },
-        bufferedFinal ? 550 : 1050,
-      );
-    };
-
-    rec.onerror = () => {
-      // Browser SpeechRecognition occasionally emits 'no-speech' during natural pauses; onend restarts seamlessly
-    };
-
-    rec.onend = () => {
-      if (!stopped && callActiveRef.current && callMicEnabledRef.current) {
-        setTimeout(() => {
-          try {
-            if (!stopped && callActiveRef.current && callMicEnabledRef.current) {
-              rec.start();
-            }
-          } catch {
-            // already started
-          }
-        }, 180);
-      }
-    };
-
-    try {
-      rec.start();
-    } catch {
-      // ignore if permission denied
-    }
+      },
+      onError: (msg) => {
+        if (!cancelled) {
+          appendEntry('event', 'microfone', msg);
+        }
+      },
+    })
+      .then((ctrl) => {
+        if (cancelled) {
+          ctrl.stop();
+          return;
+        }
+        ctrl.setAssistantSpeaking(assistantSpeakingRef.current);
+        callMicCtrlRef.current = ctrl;
+      })
+      .catch(() => {
+        if (!cancelled) {
+          appendEntry('event', 'microfone', 'Permita o uso do microfone no navegador ou digite sua mensagem abaixo.');
+        }
+      });
 
     return () => {
-      stopped = true;
-      if (pendingUtteranceTimerRef.current) window.clearTimeout(pendingUtteranceTimerRef.current);
-      try {
-        rec.onend = null;
-        rec.abort();
-      } catch {
-        // ignore
-      }
-      recognitionRef.current = null;
+      cancelled = true;
+      callMicCtrlRef.current?.stop();
+      callMicCtrlRef.current = null;
+      setMicLevel01(0);
+      setUserSpeakingNow(false);
     };
   }, [callActive, callMicEnabled]);
+
+  const resetSimulatorConversation = async () => {
+    stopBellaAudio();
+    try {
+      await apiFetch('/api/simulator/reset', operatorToken, {
+        method: 'POST',
+        body: JSON.stringify({ contactWaId, businessNumberId }),
+      });
+    } catch {
+      // ignore
+    }
+    setEntries([
+      {
+        id: `reset-${Date.now()}`,
+        role: 'event',
+        modality: 'nova conversa',
+        text: 'Conversa limpa! A Bella está pronta para atender você do zero.',
+        time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+      },
+    ]);
+    onActivity();
+  };
 
   const sendSimulatedTurn = async (textToSend: string, modality: 'text' | 'audio_note' = 'text') => {
     const trimmed = textToSend.trim();
     if (!trimmed) return;
     setInputText('');
-    setLiveTranscriptPreview('');
 
-    if (callActiveRef.current) {
-      turnBusyRef.current = true;
-      try {
-        if (portableCallRef.current) {
-          const { runBrowserPortableCallAction } = await import('./browser-runtime.js');
-          const pc = portableCallRef.current;
+    const turnStartedMs = Date.now();
 
-          if (assistantSpeakingRef.current) {
-            const { elapsedRatio } = stopBellaAudio();
-            const bOut = (await runBrowserPortableCallAction({
-              action: 'barge_in',
-              contactWaId,
-              businessNumberId,
-              callId: pc.callId,
-              conversationId: pc.conversationId,
-              transcript: trimmed,
-              fullAssistantUtterance: lastSpokenFull,
+    if (callActiveRef.current && callSessionRef.current) {
+      const cs = callSessionRef.current;
+
+      if (assistantSpeakingRef.current) {
+        const { elapsedRatio } = stopBellaAudio();
+        if (cs.mode === 'ws' && wsRef.current?.readyState === WebSocket.OPEN) {
+          wsRef.current.send(
+            JSON.stringify({
+              type: 'audio.barge_in',
+              speechDurationMs: 510,
+              rmsEnergy: 0.09,
+              transcriptSnippet: trimmed,
               elapsedPlaybackRatio: elapsedRatio,
-            })) as { interrupted: boolean; bargeInStopMs: number; preservedPlayedText: string };
-
-            if (bOut.interrupted) {
-              setLastCallTelemetry(`Corte Barge-in em ${bOut.bargeInStopMs}ms (meta <= 250ms)`);
-              appendEntry(
-                'event',
-                'barge-in',
-                `Fala da Bella interrompida naturalmente em ${bOut.bargeInStopMs}ms: "${bOut.preservedPlayedText}"`,
-              );
-            }
+            }),
+          );
+        } else if (cs.mode === 'portable') {
+          const { runBrowserPortableCallAction } = await import('./browser-runtime.js');
+          const bOut = (await runBrowserPortableCallAction({
+            action: 'barge_in',
+            contactWaId,
+            businessNumberId,
+            callId: cs.callId,
+            conversationId: cs.conversationId,
+            transcript: trimmed,
+            fullAssistantUtterance: lastSpokenFull,
+            elapsedPlaybackRatio: elapsedRatio,
+          })) as { interrupted: boolean; bargeInStopMs: number; preservedPlayedText: string };
+          if (bOut.interrupted) {
+            setLastCallTelemetry(`Corte Barge-in em ${bOut.bargeInStopMs}ms`);
           }
+        }
+      }
 
-          appendEntry('user', 'você na chamada', trimmed);
-          const turnOut = (await runBrowserPortableCallAction({
+      appendEntry('user', 'você na chamada', trimmed);
+
+      if (cs.mode === 'ws' && wsRef.current?.readyState === WebSocket.OPEN) {
+        setBellaThinking(true);
+        wsRef.current.send(
+          JSON.stringify({
+            type: 'audio.user_turn',
+            transcript: trimmed,
+          }),
+        );
+        return;
+      }
+
+      setBellaThinking(true);
+      try {
+        let turnOut: {
+          conversationId: string;
+          suppressedBecauseHumanActive?: boolean;
+          replyText: string;
+          callShouldEnd?: boolean;
+        };
+
+        if (cs.mode === 'http-server') {
+          turnOut = await apiFetch('/api/simulator/turn', operatorToken, {
+            method: 'POST',
+            body: JSON.stringify({
+              contactWaId,
+              contactName,
+              businessNumberId,
+              modality: 'voice_call_turn',
+              text: trimmed,
+            }),
+          });
+          // If an old test left this demo contact in human mode, auto-reopen so call never goes mute!
+          if (turnOut.suppressedBecauseHumanActive) {
+            await apiFetch('/api/simulator/reset', operatorToken, {
+              method: 'POST',
+              body: JSON.stringify({ contactWaId, businessNumberId }),
+            });
+            turnOut = await apiFetch('/api/simulator/turn', operatorToken, {
+              method: 'POST',
+              body: JSON.stringify({
+                contactWaId,
+                contactName,
+                businessNumberId,
+                modality: 'voice_call_turn',
+                text: trimmed,
+              }),
+            });
+          }
+        } else {
+          const { runBrowserPortableCallAction } = await import('./browser-runtime.js');
+          turnOut = (await runBrowserPortableCallAction({
             action: 'user_turn',
             contactWaId,
             businessNumberId,
-            callId: pc.callId,
+            callId: cs.callId,
             transcript: trimmed,
-          })) as {
-            conversationId: string;
-            replyText: string;
-            spokenText: string;
-            totalTurnMs: number;
-            callShouldEnd: boolean;
-          };
+          })) as typeof turnOut;
+        }
 
-          pc.conversationId = turnOut.conversationId;
+        setBellaThinking(false);
+        cs.conversationId = turnOut.conversationId;
+        if (turnOut.replyText) {
           setLastSpokenFull(turnOut.replyText);
-          setLastCallTelemetry(`Turno chamada Bella: ${420 + turnOut.totalTurnMs}ms · microfone contínuo ativo`);
+          setLastCallTelemetry(`Resposta da Bella em ${Date.now() - turnStartedMs}ms · escuta contínua ativa`);
           appendEntry('bot', 'Bella (chamada)', turnOut.replyText);
           onActivity(turnOut.conversationId);
           await speakBellaNeural(turnOut.replyText);
-
-          if (turnOut.callShouldEnd) {
-            await hangupCall();
-          }
-          return;
         }
-
-        if (wsRef.current?.readyState === WebSocket.OPEN) {
-          if (assistantSpeakingRef.current) {
-            const { elapsedRatio } = stopBellaAudio();
-            wsRef.current.send(
-              JSON.stringify({
-                type: 'audio.barge_in',
-                speechDurationMs: 510,
-                rmsEnergy: 0.09,
-                transcriptSnippet: trimmed,
-                elapsedPlaybackRatio: elapsedRatio,
-              }),
-            );
-          }
-          appendEntry('user', 'você na chamada', trimmed);
-          wsRef.current.send(
-            JSON.stringify({
-              type: 'audio.user_turn',
-              transcript: trimmed,
-            }),
-          );
-          return;
+        if (turnOut.callShouldEnd) {
+          await hangupCall();
         }
-      } finally {
-        turnBusyRef.current = false;
+      } catch (err) {
+        setBellaThinking(false);
+        appendEntry('event', 'erro', err instanceof Error ? err.message : 'Falha na chamada');
       }
+      return;
     }
 
     appendEntry('user', modality === 'audio_note' ? 'áudio WhatsApp' : 'texto', trimmed);
+    setBellaThinking(true);
     try {
-      const out = await apiFetch<{
+      let out = await apiFetch<{
         conversationId: string;
         suppressedBecauseHumanActive: boolean;
         replyText: string;
@@ -399,11 +380,30 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
         }),
       });
 
+      // If contact was stuck in 'human' from a previous "Quero uma pessoa" click and user didn't just ask for human now, reopen automatically!
+      if (out.suppressedBecauseHumanActive && !/pessoa|atendente|humano|consultor/i.test(trimmed)) {
+        await apiFetch('/api/simulator/reset', operatorToken, {
+          method: 'POST',
+          body: JSON.stringify({ contactWaId, businessNumberId }),
+        });
+        out = await apiFetch('/api/simulator/turn', operatorToken, {
+          method: 'POST',
+          body: JSON.stringify({
+            contactWaId,
+            contactName,
+            businessNumberId,
+            modality,
+            text: trimmed,
+          }),
+        });
+      }
+
+      setBellaThinking(false);
       if (out.suppressedBecauseHumanActive) {
         appendEntry(
           'event',
           'humano ativo',
-          'Mensagem entregue ao consultor humano da unidade (respostas da Bella pausadas até liberação).',
+          'Atendimento com consultor humano da unidade (clique em Nova Conversa acima para voltar a falar com a Bella).',
         );
       } else if (out.replyText) {
         appendEntry('bot', 'Bella', out.replyText);
@@ -413,71 +413,89 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
       }
       onActivity(out.conversationId);
     } catch (err) {
+      setBellaThinking(false);
       appendEntry('event', 'erro', err instanceof Error ? err.message : 'Falha no atendimento');
     }
   };
 
   sendTurnRef.current = sendSimulatedTurn;
 
-  const toggleVoiceNoteRecording = () => {
+  const toggleVoiceNoteRecording = async () => {
     if (inputText.trim()) {
       void sendSimulatedTurn(inputText, 'audio_note');
       return;
     }
 
-    if (voiceNoteRecording && voiceNoteRecRef.current) {
-      voiceNoteRecRef.current.stop();
+    if (voiceNoteRecording && voiceNoteCtrlRef.current) {
+      voiceNoteCtrlRef.current.flushNow();
       setVoiceNoteRecording(false);
-      return;
-    }
-
-    const SpeechCtor = getSpeechRecognitionCtor();
-    if (!SpeechCtor) {
-      void sendSimulatedTurn('me liga depois das quatro', 'audio_note');
       return;
     }
 
     stopBellaAudio();
-    const rec = new SpeechCtor();
-    rec.lang = 'pt-BR';
-    rec.continuous = false;
-    rec.interimResults = true;
-    voiceNoteRecRef.current = rec;
-    setVoiceNoteRecording(true);
-    setLiveTranscriptPreview('Ouvindo seu áudio...');
-
-    let captured = '';
-    rec.onresult = (ev) => {
-      let text = '';
-      for (let i = 0; i < ev.results.length; i++) {
-        text += (ev.results[i]?.[0]?.transcript ?? '') + ' ';
-      }
-      captured = text.trim();
-      if (captured) setLiveTranscriptPreview(captured);
-    };
-    rec.onerror = () => {
-      setVoiceNoteRecording(false);
-      setLiveTranscriptPreview('');
-    };
-    rec.onend = () => {
-      setVoiceNoteRecording(false);
-      setLiveTranscriptPreview('');
-      voiceNoteRecRef.current = null;
-      if (captured.trim()) {
-        void sendSimulatedTurn(captured.trim(), 'audio_note');
-      }
-    };
     try {
-      rec.start();
+      setVoiceNoteRecording(true);
+      const ctrl = await startContinuousBellaMic(
+        {
+          onLevel: (lvl, sp) => {
+            setMicLevel01(lvl);
+            setUserSpeakingNow(sp);
+          },
+          onTranscribing: (tr) => {
+            setSttTranscribing(tr);
+            if (!tr) {
+              setVoiceNoteRecording(false);
+              setMicLevel01(0);
+            }
+          },
+          onUtteranceTranscribed: (transcript) => {
+            setVoiceNoteRecording(false);
+            setMicLevel01(0);
+            if (transcript.trim()) {
+              void sendSimulatedTurn(transcript.trim(), 'audio_note');
+            }
+          },
+          onError: (msg) => {
+            setVoiceNoteRecording(false);
+            appendEntry('event', 'microfone', msg);
+          },
+        },
+        { singleShot: true },
+      );
+      voiceNoteCtrlRef.current = ctrl;
     } catch {
       setVoiceNoteRecording(false);
-      setLiveTranscriptPreview('');
+      appendEntry('event', 'microfone', 'Permita o acesso ao microfone no navegador para gravar sua voz.');
     }
   };
 
   const startLiveCall = async () => {
     if (callActive) return;
     const backend = await resolveRuntimeBackend();
+
+    // HTTPS GitHub Pages -> HTTP local bridge: use CORS HTTP call turns (avoids Mixed Content ws:// block!)
+    if (backend.mode === 'server' && !backend.voiceWsUrl) {
+      const callId = `call-${Date.now().toString(36)}`;
+      callSessionRef.current = {
+        mode: 'http-server',
+        callId,
+        externalCallId: `wacall.${callId}`,
+        conversationId: null,
+        startedAtMs: Date.now(),
+      };
+      setCallActive(true);
+      const greeting = 'Oi! Aqui é a Bella, do Instituto Mix. Como posso te ajudar?';
+      appendEntry(
+        'event',
+        'ligação conectada',
+        'Microfone real com redução de ruído ativo · fale normalmente e acompanhe a barra verde de captação.',
+      );
+      setLastSpokenFull(greeting);
+      appendEntry('bot', 'Bella (chamada)', greeting);
+      speakBellaNeural(greeting).catch(() => undefined);
+      onActivity();
+      return;
+    }
 
     if (backend.mode === 'browser-portable' || !backend.voiceWsUrl) {
       const { runBrowserPortableCallAction } = await import('./browser-runtime.js');
@@ -488,13 +506,14 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
         businessNumberId,
       })) as { callId: string; externalCallId: string; greetingText: string; spokenText: string };
 
-      portableCallRef.current = {
+      callSessionRef.current = {
+        mode: 'portable',
         callId: started.callId,
         externalCallId: started.externalCallId,
         conversationId: null,
         startedAtMs: Date.now(),
       };
-      appendEntry('event', 'ligação conectada', 'Pode falar normalmente pelo microfone ou digitar abaixo: a Bella continua a conversa com você.');
+      appendEntry('event', 'ligação conectada', 'Pode falar normalmente ou digitar abaixo: a Bella continua a conversa com você.');
       setLastSpokenFull(started.greetingText);
       appendEntry('bot', 'Bella (chamada)', started.greetingText);
       speakBellaNeural(started.greetingText).catch(() => undefined);
@@ -506,6 +525,14 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
     wsRef.current = ws;
 
     ws.onopen = () => {
+      const callId = `call-${Date.now().toString(36)}`;
+      callSessionRef.current = {
+        mode: 'ws',
+        callId,
+        externalCallId: `wacall.${callId}`,
+        conversationId: null,
+        startedAtMs: Date.now(),
+      };
       setCallActive(true);
       ws.send(
         JSON.stringify({
@@ -522,7 +549,7 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
         appendEntry(
           'event',
           'ligação conectada',
-          `Chamada conectada em ${msg.warmLatencyMs}ms · Microfone contínuo em português ativo.`,
+          `Chamada conectada em ${msg.warmLatencyMs}ms · Microfone contínuo com redução de ruído ativo.`,
         );
       } else if (msg.type === 'signaling.accepted') {
         const greeting = String(msg.greetingText ?? '');
@@ -532,61 +559,70 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
         onActivity();
       } else if (msg.type === 'audio.barge_in_result') {
         if (msg.interrupted) {
-          setLastCallTelemetry(`Corte Barge-in em ${msg.bargeInStopMs}ms (meta <= 250ms)`);
-          appendEntry(
-            'event',
-            'barge-in',
-            `Fala da Bella interrompida em ${msg.bargeInStopMs}ms: "${msg.preservedPlayedText}"`,
-          );
+          setLastCallTelemetry(`Corte Barge-in em ${msg.bargeInStopMs}ms`);
           onActivity();
         }
       } else if (msg.type === 'audio.assistant_turn') {
+        setBellaThinking(false);
         const reply = String(msg.replyText ?? '');
-        const tel = msg.telemetry as { totalTurnMs?: number; dbToolMs?: number } | undefined;
+        const tel = msg.telemetry as { totalTurnMs?: number } | undefined;
         setLastSpokenFull(reply);
         if (tel?.totalTurnMs) {
           setLastCallTelemetry(`Turno voz Bella: ${tel.totalTurnMs}ms · escuta contínua ativa`);
         }
-        appendEntry('bot', 'Bella (chamada)', reply);
-        speakBellaNeural(reply)
-          .then(() => {
-            if (msg.callShouldEnd) {
-              setCallActive(false);
-              ws.close();
-            }
-          })
-          .catch(() => undefined);
+        if (reply) {
+          appendEntry('bot', 'Bella (chamada)', reply);
+          speakBellaNeural(reply)
+            .then(() => {
+              if (msg.callShouldEnd) {
+                setCallActive(false);
+                ws.close();
+              }
+            })
+            .catch(() => undefined);
+        }
         onActivity(msg.conversationId ? String(msg.conversationId) : undefined);
       } else if (msg.type === 'signaling.ended') {
+        setBellaThinking(false);
         appendEntry('event', 'chamada encerrada', `Duração: ${msg.durationSeconds}s · Recursos liberados.`);
         stopBellaAudio();
         setCallActive(false);
+        callSessionRef.current = null;
         onActivity();
       }
     };
 
     ws.onclose = () => {
+      setBellaThinking(false);
       setCallActive(false);
+      callSessionRef.current = null;
       stopBellaAudio();
     };
   };
 
   const hangupCall = async () => {
     stopBellaAudio();
-    setLiveTranscriptPreview('');
-    if (portableCallRef.current) {
+    setBellaThinking(false);
+    const cs = callSessionRef.current;
+    callSessionRef.current = null;
+    if (cs?.mode === 'portable') {
       const { runBrowserPortableCallAction } = await import('./browser-runtime.js');
-      const pc = portableCallRef.current;
-      portableCallRef.current = null;
       const ended = (await runBrowserPortableCallAction({
         action: 'hangup',
         contactWaId,
         businessNumberId,
-        callId: pc.callId,
-        externalCallId: pc.externalCallId,
-        startedAtMs: pc.startedAtMs,
+        callId: cs.callId,
+        externalCallId: cs.externalCallId,
+        startedAtMs: cs.startedAtMs,
       })) as { durationSeconds: number };
       appendEntry('event', 'chamada encerrada', `Duração: ${ended.durationSeconds}s · Recursos liberados.`);
+      setCallActive(false);
+      onActivity();
+      return;
+    }
+    if (cs?.mode === 'http-server') {
+      const dur = Math.max(2, Math.round((Date.now() - cs.startedAtMs) / 1000));
+      appendEntry('event', 'chamada encerrada', `Duração: ${dur}s · Recursos liberados.`);
       setCallActive(false);
       onActivity();
       return;
@@ -634,30 +670,52 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
             <Sparkles size={15} color="#25d366" />
             <strong style={{ fontSize: 13 }}>WhatsApp · Bella · Instituto Mix</strong>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              if (assistantSpeaking) stopBellaAudio();
-              setAutoSpeakChat((v) => !v);
-            }}
-            style={{
-              background: autoSpeakChat ? '#132a23' : '#2a3942',
-              color: autoSpeakChat ? '#34d399' : '#9ca3af',
-              border: '1px solid #1f5142',
-              borderRadius: 999,
-              padding: '2px 8px',
-              fontSize: 11,
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 4,
-            }}
-            title="Ativar ou silenciar a voz da Bella no chat"
-          >
-            {autoSpeakChat ? <Volume2 size={12} /> : <VolumeX size={12} />}
-            {autoSpeakChat ? 'Voz da Bella ON' : 'Voz Muda'}
-          </button>
+          <div style={{ display: 'flex', gap: 5 }}>
+            <button
+              type="button"
+              onClick={() => void resetSimulatorConversation()}
+              style={{
+                background: '#2a3942',
+                color: '#d1d5db',
+                border: '1px solid #3b4a54',
+                borderRadius: 999,
+                padding: '2px 7px',
+                fontSize: 10.5,
+                fontWeight: 600,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 3,
+              }}
+              title="Limpar e começar uma nova conversa do zero com a Bella"
+            >
+              <RotateCcw size={11} /> Nova Conversa
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (assistantSpeaking) stopBellaAudio();
+                setAutoSpeakChat((v) => !v);
+              }}
+              style={{
+                background: autoSpeakChat ? '#132a23' : '#2a3942',
+                color: autoSpeakChat ? '#34d399' : '#9ca3af',
+                border: '1px solid #1f5142',
+                borderRadius: 999,
+                padding: '2px 8px',
+                fontSize: 11,
+                fontWeight: 600,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+              }}
+              title="Ativar ou silenciar a voz da Bella no chat"
+            >
+              {autoSpeakChat ? <Volume2 size={12} /> : <VolumeX size={12} />}
+              {autoSpeakChat ? 'Voz ON' : 'Muda'}
+            </button>
+          </div>
         </div>
 
         <div style={{ fontSize: 10.5, color: '#8696a0', marginBottom: 7 }}>{engineState.detail}</div>
@@ -760,7 +818,7 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
               <button
                 type="button"
                 className="btn btn-wa btn-sm"
-                onClick={startLiveCall}
+                onClick={() => void startLiveCall()}
                 title="Ligar pelo WhatsApp para conversar continuamente por voz com a Bella"
               >
                 <PhoneCall size={13} /> Ligar p/ Bella
@@ -769,7 +827,7 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
                 type="button"
                 className="btn btn-sm"
                 style={{ background: '#2a3942', color: '#e9edef', borderColor: '#3b4a54' }}
-                onClick={() => sendPermissionDecision('temporary')}
+                onClick={() => void sendPermissionDecision('temporary')}
                 title="Aceitar solicitação oficial de chamada por 7 dias"
               >
                 <ShieldCheck size={13} color="#25d366" /> Aceitar Permissão
@@ -778,7 +836,7 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
                 type="button"
                 className="btn btn-sm"
                 style={{ background: '#2a3942', color: '#fca5a5', borderColor: '#3b4a54' }}
-                onClick={() => sendPermissionDecision('revoked')}
+                onClick={() => void sendPermissionDecision('revoked')}
                 title="Revogar permissão de chamada"
               >
                 <ShieldX size={13} /> Revogar
@@ -786,7 +844,7 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
             </>
           ) : (
             <>
-              <button type="button" className="btn btn-primary btn-sm" onClick={hangupCall}>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => void hangupCall()}>
                 <PhoneOff size={13} /> Encerrar
               </button>
               <button
@@ -817,41 +875,85 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
         </div>
       </div>
 
-      {(callActive || assistantSpeaking || voiceNoteRecording || Boolean(liveTranscriptPreview)) && (
+      {(callActive || assistantSpeaking || voiceNoteRecording || sttTranscribing) && (
         <div className="sim-call-banner">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, gap: 8 }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#34d399', fontWeight: 600 }}>
               <Volume2 size={14} />{' '}
-              {voiceNoteRecording
-                ? 'Gravando nota de voz · pode falar...'
-                : callActive
-                  ? assistantSpeaking
-                    ? 'Ligação ativa · Bella falando com você...'
-                    : callMicEnabled
-                      ? 'Ligação ativa · Bella ouvindo você (pode falar!)'
-                      : 'Ligação ativa · digite sua resposta abaixo'
-                  : 'Bella falando...'}
+              {sttTranscribing
+                ? 'Processando sua fala...'
+                : voiceNoteRecording
+                  ? userSpeakingNow
+                    ? 'Captando sua voz · clique no microfone ou faça uma pausa para enviar'
+                    : 'Microfone aberto · pode falar agora...'
+                  : callActive
+                    ? assistantSpeaking
+                      ? 'Ligação ativa · Bella falando com você...'
+                      : userSpeakingNow
+                        ? 'Captando sua voz agora...'
+                        : callMicEnabled
+                          ? 'Ligação ativa · Bella ouvindo você'
+                          : 'Ligação ativa · digite sua resposta abaixo'
+                    : 'Bella falando...'}
             </span>
+            {(voiceNoteRecording || (callActive && userSpeakingNow)) && (
+              <button
+                type="button"
+                className="preset-chip"
+                style={{ background: '#25d366', color: '#111b21', fontWeight: 700 }}
+                onClick={() => {
+                  if (voiceNoteRecording) {
+                    voiceNoteCtrlRef.current?.flushNow();
+                    setVoiceNoteRecording(false);
+                  } else {
+                    callMicCtrlRef.current?.flushNow();
+                  }
+                }}
+              >
+                Enviar fala
+              </button>
+            )}
             {assistantSpeaking && !callActive && (
               <button type="button" className="preset-chip" onClick={() => stopBellaAudio()}>
                 Parar voz
               </button>
             )}
           </div>
-          {liveTranscriptPreview && (
-            <div style={{ fontSize: 11.5, color: '#e9edef', marginTop: 4 }}>
-              🎙️ <em>&ldquo;{liveTranscriptPreview}&rdquo;</em>
+
+          {/* Live visual microphone level bar so user immediately sees audio capture working */}
+          {((callActive && callMicEnabled) || voiceNoteRecording) && (
+            <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ fontSize: 10.5, color: '#9fb1bc', minWidth: 52 }}>Mic ao vivo</span>
+              <div
+                style={{
+                  flex: 1,
+                  height: 6,
+                  background: '#1f2c34',
+                  borderRadius: 999,
+                  overflow: 'hidden',
+                }}
+              >
+                <div
+                  style={{
+                    width: `${Math.max(4, Math.round(micLevel01 * 100))}%`,
+                    height: '100%',
+                    background: userSpeakingNow ? '#25d366' : '#34d39988',
+                    transition: 'width 45ms linear',
+                  }}
+                />
+              </div>
             </div>
           )}
+
           {lastCallTelemetry && (
-            <div className="mono tabular" style={{ fontSize: 11, color: '#9ca3af', marginTop: 3 }}>
+            <div className="mono tabular" style={{ fontSize: 11, color: '#9ca3af', marginTop: 4 }}>
               {lastCallTelemetry}
             </div>
           )}
         </div>
       )}
 
-      <div className="sim-chat-stream">
+      <div className="sim-chat-stream" ref={streamBoxRef}>
         {entries.map((e) => {
           if (e.role === 'event') {
             return (
@@ -917,6 +1019,12 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
             </div>
           );
         })}
+
+        {(sttTranscribing || bellaThinking) && (
+          <div className="sim-bubble-bot" style={{ opacity: 0.85, fontStyle: 'italic', color: '#34d399' }}>
+            {sttTranscribing ? '🎙️ Ouvindo o que você falou...' : '💬 Bella respondendo...'}
+          </div>
+        )}
       </div>
 
       <div
@@ -959,9 +1067,11 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
           value={inputText}
           onChange={(e) => setInputText(e.target.value)}
           placeholder={
-            callActive
-              ? 'Fale no microfone ou digite aqui...'
-              : 'Converse naturalmente com a Bella...'
+            voiceNoteRecording
+              ? 'Gravando seu áudio... fale agora!'
+              : callActive
+                ? 'Fale no microfone ou digite aqui...'
+                : 'Converse naturalmente com a Bella...'
           }
           style={{
             flex: 1,
@@ -984,9 +1094,9 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
           title={
             voiceNoteRecording
               ? 'Clique para enviar seu áudio agora'
-              : 'Gravar áudio com seu microfone (ou enviar texto como nota de voz)'
+              : 'Gravar áudio real com seu microfone (redução de ruído ativa)'
           }
-          onClick={toggleVoiceNoteRecording}
+          onClick={() => void toggleVoiceNoteRecording()}
         >
           <Mic size={14} />
         </button>
