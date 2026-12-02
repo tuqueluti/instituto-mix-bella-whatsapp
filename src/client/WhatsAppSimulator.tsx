@@ -603,6 +603,7 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
   const hangupCall = async () => {
     stopBellaAudio();
     setBellaThinking(false);
+    setSttTranscribing(false);
     const cs = callSessionRef.current;
     callSessionRef.current = null;
     if (cs?.mode === 'portable') {

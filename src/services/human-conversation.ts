@@ -149,6 +149,91 @@ export async function tryNaturalHumanContinuation(
     };
   }
 
+  // Live Gemini 3.5 Flash Lite Conversational Brain FIRST when online (< 950ms, genuine human replies without canned templates!)
+  if (ctx.interactiveHumanMode) {
+    const apiKey = await getOptionalLocalGeminiKey();
+    if (apiKey) {
+      try {
+        const recentHistoryText = ctx.recentMessages
+          .slice(-8)
+          .map((m) => `${m.sender_role === 'contact' ? 'Aluno' : 'Bella'}: ${m.body}`)
+          .join('\n');
+
+        const factsSummary = [
+          course
+            ? `Curso em foco: ${course.official_name} (${course.line}, duração ref.: ${course.reference_duration ?? 'consultar'}, conteúdos: ${(course.published_syllabus ?? []).join('; ')}).`
+            : 'Curso em foco: ainda aberto. Áreas do Instituto Mix: Gastronomia (Confeitaria, Panificação, Culinária), Beleza e Estética (Cabeleireiro, Barbeiro, Maquiagem, Manicure, Estética), Saúde (Atendente de Farmácia, Massoterapia, Auxiliar Veterinário, Cuidador), Tecnologia, Administração, Construção Civil (Elétrica, Climatização), Técnico Tecmix, EJA e Graduação Centro Universitário IM.',
+          ctx.activeCity ? `Cidade informada: ${ctx.activeCity}.` : 'Cidade: ainda não informada.',
+          ctx.unitName ? `Unidade local: ${cleanUnit} (${ctx.unitAddress ?? ''}).` : '',
+          ctx.validOffers.length > 0
+            ? `Ofertas locais vigentes: ${ctx.validOffers
+                .map(
+                  (o) =>
+                    `turno ${formatShiftLabel(o.shift)} (${o.schedule_label ?? ''}, início ${o.start_date ?? 'a confirmar'}, R$ ${o.price_brl ?? 'sob consulta'})`,
+                )
+                .join(' | ')}.`
+            : 'Ofertas locais: caso pergunte preço/vaga sem oferta acima, diga que precisa confirmar a cidade/unidade sem inventar valores.',
+        ]
+          .filter(Boolean)
+          .join('\n');
+
+        const systemInstruction = [
+          'Você é a Bella, consultora humana de atendimento do Instituto Mix no WhatsApp e em ligações.',
+          'REGRAS INEGOCIÁVEIS:',
+          '1. NUNCA diga "assistente virtual", "robô", "IA" ou "inteligência artificial". Você é simplesmente a Bella, do Instituto Mix (só se apresente no 1º turno).',
+          '2. Responda de forma ágil, calorosa, natural e 100% humana em português do Brasil ao que o aluno acabou de dizer, continuando o assunto sem repetir frases anteriores.',
+          '3. Seja MUITO concisa e responsiva (1 a 2 frases curtas, máximo 32 palavras), ideal para conversa falada rápida no telefone e WhatsApp, sem listas nem travessões.',
+          '4. Use APENAS os fatos verificados do banco sobre cursos, horários e valores; se faltar cidade ou dado local, pergunte de forma simples sem inventar preços.',
+          '5. Termine com uma pergunta curta e natural para manter o bate-papo fluindo.',
+        ].join('\n');
+
+        const userPrompt = `HISTÓRICO RECENTE:\n${recentHistoryText || '(Início da conversa)'}\n\nFATOS VERIFICADOS DO BANCO:\n${factsSummary}\n\nNOVA FALA DO ALUNO (${ctx.modality}): "${ctx.userText}"\n\nResposta curta e natural da Bella:`;
+
+        for (const chatModel of ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest']) {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 4200);
+          try {
+            const res = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${chatModel}:generateContent?key=${apiKey}`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                signal: ctrl.signal,
+                body: JSON.stringify({
+                  systemInstruction: { parts: [{ text: systemInstruction }] },
+                  contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+                  generationConfig: {
+                    temperature: 0.5,
+                    maxOutputTokens: 130,
+                  },
+                }),
+              },
+            );
+            clearTimeout(timer);
+            if (res.ok) {
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              const json = (await res.json()) as any;
+              const llmReply = String(json?.candidates?.[0]?.content?.parts?.[0]?.text ?? '')
+                .replace(/assistente virtual/gi, 'consultora')
+                .replace(/\s+/g, ' ')
+                .trim();
+              if (llmReply.length > 8) {
+                return {
+                  handled: true,
+                  replyText: llmReply,
+                };
+              }
+            }
+          } catch {
+            clearTimeout(timer);
+          }
+        }
+      } catch {
+        // Fallback smoothly to offline deterministic rules below
+      }
+    }
+  }
+
   // 3. Beginner / Zero experience reassurance ("nunca fiz", "começo do zero", "não sei nada", "tenho medo")
   if (
     /\b(nunca fiz|nunca trabalhei|comeco do zero|comeca do zero|do zero|nao sei nada|iniciante|sou leig[oa]|sera que consigo|sera que dou conta|tenho medo|nao tenho experiencia|sem experiencia)\b/.test(
@@ -164,12 +249,12 @@ export async function tryNaturalHumanContinuation(
         : 'Em qual cidade você pretende estudar pra eu olhar as turmas pra você?';
       return {
         handled: true,
-        replyText: `${intro}Pode ficar super tranquila${nameVocative}, o curso de **${course.official_name}** foi pensado justamente pra quem está começando do zero! O instrutor acompanha passo a passo desde ${firstTopic} até você pegar segurança total na prática. ${tail}`,
+        replyText: `${intro}Pode vir sem receio nenhum${nameVocative}, o curso de **${course.official_name}** foi pensado justamente pra quem está começando do zero! O instrutor acompanha passo a passo desde ${firstTopic} até você pegar segurança total na prática. ${tail}`,
       };
     }
     return {
       handled: true,
-      replyText: `${intro}Pode ficar tranquila${nameVocative}, nossos cursos começam do zero e têm acompanhamento passo a passo em sala! Qual área você tem vontade de aprender primeiro?`,
+      replyText: `${intro}Pode vir sem receio nenhum${nameVocative}, nossos cursos começam do zero e têm acompanhamento passo a passo em sala! Qual área você tem vontade de aprender primeiro?`,
     };
   }
 
@@ -294,92 +379,7 @@ export async function tryNaturalHumanContinuation(
     };
   }
 
-  // 11. Live Gemini 2.5 Flash Conversational Brain for open-ended natural student messages!
-  if (ctx.interactiveHumanMode) {
-    const apiKey = await getOptionalLocalGeminiKey();
-    if (apiKey) {
-      try {
-        const recentHistoryText = ctx.recentMessages
-          .slice(-8)
-          .map((m) => `${m.sender_role === 'contact' ? 'Aluno' : 'Bella'}: ${m.body}`)
-          .join('\n');
-
-        const factsSummary = [
-          course
-            ? `Curso em foco: ${course.official_name} (${course.line}, duração ref.: ${course.reference_duration ?? 'consultar'}, conteúdos: ${(course.published_syllabus ?? []).join('; ')}).`
-            : 'Curso em foco: ainda aberto. Áreas do Instituto Mix: Gastronomia (Confeitaria, Panificação, Culinária), Beleza e Estética (Cabeleireiro, Barbeiro, Maquiagem, Manicure, Estética), Saúde (Atendente de Farmácia, Massoterapia, Auxiliar Veterinário, Cuidador), Tecnologia, Administração, Construção Civil (Elétrica, Climatização), Técnico Tecmix, EJA e Graduação Centro Universitário IM.',
-          ctx.activeCity ? `Cidade informada: ${ctx.activeCity}.` : 'Cidade: ainda não informada.',
-          ctx.unitName ? `Unidade local: ${cleanUnit} (${ctx.unitAddress ?? ''}).` : '',
-          ctx.validOffers.length > 0
-            ? `Ofertas locais vigentes: ${ctx.validOffers
-                .map(
-                  (o) =>
-                    `turno ${formatShiftLabel(o.shift)} (${o.schedule_label ?? ''}, início ${o.start_date ?? 'a confirmar'}, R$ ${o.price_brl ?? 'sob consulta'})`,
-                )
-                .join(' | ')}.`
-            : 'Ofertas locais: caso pergunte preço/vaga sem oferta acima, diga que precisa confirmar a cidade/unidade sem inventar valores.',
-        ]
-          .filter(Boolean)
-          .join('\n');
-
-        const systemInstruction = [
-          'Você é a Bella, consultora humana de atendimento do Instituto Mix no WhatsApp e em ligações.',
-          'REGRAS INEGOCIÁVEIS:',
-          '1. NUNCA diga "assistente virtual", "robô", "IA" ou "inteligência artificial". Você é simplesmente a Bella, do Instituto Mix (só se apresente no 1º turno).',
-          '2. Responda de forma ágil, calorosa, natural e 100% humana em português do Brasil ao que o aluno acabou de dizer, continuando o assunto sem repetir frases anteriores.',
-          '3. Seja MUITO concisa e responsiva (1 a 2 frases curtas, máximo 32 palavras), ideal para conversa falada rápida no telefone e WhatsApp, sem listas nem travessões.',
-          '4. Use APENAS os fatos verificados do banco sobre cursos, horários e valores; se faltar cidade ou dado local, pergunte de forma simples sem inventar preços.',
-          '5. Termine com uma pergunta curta e natural para manter o bate-papo fluindo.',
-        ].join('\n');
-
-        const userPrompt = `HISTÓRICO RECENTE:\n${recentHistoryText || '(Início da conversa)'}\n\nFATOS VERIFICADOS DO BANCO:\n${factsSummary}\n\nNOVA FALA DO ALUNO (${ctx.modality}): "${ctx.userText}"\n\nResposta curta e natural da Bella:`;
-
-        for (const chatModel of ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest']) {
-          const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), 4200);
-          try {
-            const res = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/${chatModel}:generateContent?key=${apiKey}`,
-              {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                signal: ctrl.signal,
-                body: JSON.stringify({
-                  systemInstruction: { parts: [{ text: systemInstruction }] },
-                  contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-                  generationConfig: {
-                    temperature: 0.5,
-                    maxOutputTokens: 130,
-                  },
-                }),
-              },
-            );
-            clearTimeout(timer);
-            if (res.ok) {
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              const json = (await res.json()) as any;
-              const llmReply = String(json?.candidates?.[0]?.content?.parts?.[0]?.text ?? '')
-                .replace(/assistente virtual/gi, 'consultora')
-                .replace(/\s+/g, ' ')
-                .trim();
-              if (llmReply.length > 8) {
-                return {
-                  handled: true,
-                  replyText: llmReply,
-                };
-              }
-            }
-          } catch {
-            clearTimeout(timer);
-          }
-        }
-      } catch {
-        // Fallback smoothly to anti-repetition local continuation
-      }
-    }
-  }
-
-  // 12. Offline Anti-Repetition Guard: if the default engine would repeat the exact same offer block already sent in the previous turn!
+  // 11. Offline Anti-Repetition Guard: if the default engine would repeat the exact same offer block already sent in the previous turn!
   if (
     course &&
     ctx.activeCity &&

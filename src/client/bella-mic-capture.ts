@@ -126,7 +126,7 @@ export async function startContinuousBellaMic(
       callbacks.onError?.(err instanceof Error ? err.message : 'Falha ao transcrever áudio');
     } finally {
       transcribingCount = Math.max(0, transcribingCount - 1);
-      if (transcribingCount === 0 && !cancelled) {
+      if (transcribingCount === 0) {
         callbacks.onTranscribing(false);
       }
     }
