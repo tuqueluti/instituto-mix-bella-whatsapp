@@ -44,12 +44,12 @@ export async function transcribeBellaUserAudio(params: {
   const rawMime = (params.mimeType || 'audio/webm').split(';')[0]!.trim() || 'audio/webm';
   const apiKey = getGoogleApiKey();
 
-  // 1. Fast multimodal pt-BR STT via Gemini 3.5 Flash Lite / 3.5 Transcribe
+  // 1. Dedicated ASR first (gemini-3.5-transcribe) with strict anti-hallucination JSON guard!
   if (apiKey) {
     const prompt =
-      'Transcreva exatamente em português do Brasil apenas as palavras faladas pela pessoa neste áudio. Se houver apenas silêncio, respiração ou ruído sem fala inteligível, retorne apenas a palavra VAZIO. Não adicione pontuação explicativa nem comentários.';
+      'Analise o áudio em português do Brasil e responda APENAS em JSON válido no formato {"hasSpeech": true, "text": "..."}. Se houver apenas ruído de fundo, chiado, clique, respiração ou som sem fala humana clara, retorne {"hasSpeech": false, "text": ""}. Nunca invente nomes nem frases.';
 
-    for (const model of ['gemini-3.5-flash-lite', 'gemini-3.5-transcribe', 'gemini-3.1-flash-lite']) {
+    for (const model of ['gemini-3.5-transcribe', 'gemini-3.5-flash-lite']) {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 5500);
       try {
@@ -70,7 +70,8 @@ export async function transcribeBellaUserAudio(params: {
               ],
               generationConfig: {
                 temperature: 0.0,
-                maxOutputTokens: 140,
+                responseMimeType: 'application/json',
+                maxOutputTokens: 150,
               },
             }),
           },
@@ -79,12 +80,19 @@ export async function transcribeBellaUserAudio(params: {
         if (res.ok) {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const json = (await res.json()) as any;
-          const rawText = String(json?.candidates?.[0]?.content?.parts?.[0]?.text ?? '').trim();
-          const cleaned = rawText.replace(/^["'«»“”]+|["'«»“”]+$/g, '').trim();
-          if (/^vazio\.?$/i.test(cleaned)) {
-            return { transcript: '', engine: model, durationMs: Date.now() - t0 };
+          const rawOut = String(json?.candidates?.[0]?.content?.parts?.[0]?.text ?? '').trim();
+          try {
+            const parsed = JSON.parse(rawOut) as { hasSpeech?: boolean; text?: string };
+            if (!parsed.hasSpeech || !parsed.text?.trim()) {
+              return { transcript: '', engine: model, durationMs: Date.now() - t0 };
+            }
+            return { transcript: parsed.text.trim(), engine: model, durationMs: Date.now() - t0 };
+          } catch {
+            if (!rawOut || /vazio|hasSpeech.*false/i.test(rawOut)) {
+              return { transcript: '', engine: model, durationMs: Date.now() - t0 };
+            }
+            return { transcript: rawOut, engine: model, durationMs: Date.now() - t0 };
           }
-          return { transcript: cleaned, engine: model, durationMs: Date.now() - t0 };
         }
       } catch {
         clearTimeout(timer);
