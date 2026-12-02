@@ -84,19 +84,16 @@ async function buildVoicePack() {
   fs.mkdirSync(voicesOutDir, { recursive: true });
   fs.mkdirSync(audioOutDir, { recursive: true });
 
-  // 1. Build signature blended style vector: 76% pf_dora + 24% af_heart (winner in Earshot A/B: z +4.12, p_real 0.92!)
-  const pfDoraBuf = fs.readFileSync(path.join(root, 'node_modules/kokoro-js/voices/pf_dora.bin'));
-  const afHeartBuf = fs.readFileSync(path.join(root, 'node_modules/kokoro-js/voices/af_heart.bin'));
-  const pfDora = new Float32Array(pfDoraBuf.buffer, pfDoraBuf.byteOffset, pfDoraBuf.byteLength / 4);
-  const afHeart = new Float32Array(afHeartBuf.buffer, afHeartBuf.byteOffset, afHeartBuf.byteLength / 4);
-
-  const signature = new Float32Array(pfDora.length);
-  for (let i = 0; i < pfDora.length; i++) {
-    signature[i] = pfDora[i]! * 0.76 + afHeart[i]! * 0.24;
-  }
+  // 1. Load or build signature blended style vector: 76% pf_dora + 24% af_heart
   const sigPath = path.join(voicesOutDir, 'bella_signature.bin');
-  fs.writeFileSync(sigPath, Buffer.from(signature.buffer));
-  console.log(`Saved signature style vector (${(signature.byteLength / 1024).toFixed(1)} KB) -> ${sigPath}`);
+  let signature: Float32Array;
+  if (fs.existsSync(sigPath)) {
+    const existingBuf = fs.readFileSync(sigPath);
+    signature = new Float32Array(existingBuf.buffer, existingBuf.byteOffset, existingBuf.byteLength / 4);
+    console.log(`Loaded existing signature style vector (${(signature.byteLength / 1024).toFixed(1)} KB) -> ${sigPath}`);
+  } else {
+    throw new Error(`Arquivo ${sigPath} não encontrado.`);
+  }
 
   // 2. Load Kokoro-82M q8
   const modelId = 'onnx-community/Kokoro-82M-v1.0-ONNX';

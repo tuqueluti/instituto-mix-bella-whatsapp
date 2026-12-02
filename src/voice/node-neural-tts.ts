@@ -61,12 +61,7 @@ export async function getNodeKokoroEngine(): Promise<LoadedKokoroEngine> {
         const buf = fs.readFileSync(sigPath);
         signatureVoice = new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
       } else {
-        const pfBuf = fs.readFileSync(path.join(root, 'node_modules/kokoro-js/voices/pf_dora.bin'));
-        const htBuf = fs.readFileSync(path.join(root, 'node_modules/kokoro-js/voices/af_heart.bin'));
-        const pf = new Float32Array(pfBuf.buffer, pfBuf.byteOffset, pfBuf.byteLength / 4);
-        const ht = new Float32Array(htBuf.buffer, htBuf.byteOffset, htBuf.byteLength / 4);
-        signatureVoice = new Float32Array(pf.length);
-        for (let i = 0; i < pf.length; i++) signatureVoice[i] = pf[i]! * 0.76 + ht[i]! * 0.24;
+        throw new Error(`Vetor neural da Bella ausente em ${sigPath}`);
       }
 
       const modelId = 'onnx-community/Kokoro-82M-v1.0-ONNX';
