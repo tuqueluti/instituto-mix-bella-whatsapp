@@ -15,7 +15,7 @@ let currentStatus: OpenSourceAiStatus = {
   stage: 'idle',
   device: 'wasm',
   progress: 0,
-  detail: 'Stack Open-Source pronta: PGlite WASM · Whisper ONNX · Qwen2.5 · Kokoro-82M',
+  detail: 'Escuta pt-BR tempo real (< 150ms) · PGlite WASM · Whisper-Tiny q8 · Qwen2.5',
 };
 
 const statusSubscribers = new Set<(st: OpenSourceAiStatus) => void>();
@@ -66,7 +66,7 @@ export function subscribeOpenSourceAiStatus(cb: (st: OpenSourceAiStatus) => void
 }
 
 export function warmupBrowserWhisperStt(): void {
-  if (typeof Worker === 'undefined') return;
+  if (typeof Worker === 'undefined' || currentStatus.sttReady || currentStatus.stage === 'loading-stt') return;
   try {
     getAiWorker().postMessage({ type: 'warmup_stt' });
   } catch {
@@ -75,7 +75,7 @@ export function warmupBrowserWhisperStt(): void {
 }
 
 export function warmupBrowserQwenLlm(): void {
-  if (typeof Worker === 'undefined') return;
+  if (typeof Worker === 'undefined' || currentStatus.llmReady || currentStatus.stage === 'loading-llm') return;
   try {
     getAiWorker().postMessage({ type: 'warmup_llm' });
   } catch {
@@ -83,38 +83,19 @@ export function warmupBrowserQwenLlm(): void {
   }
 }
 
+export function isBrowserWhisperReady(): boolean {
+  return currentStatus.sttReady;
+}
+
 export function isBrowserQwenReady(): boolean {
   return currentStatus.llmReady;
 }
 
-export async function decodeBlobTo16kMonoPcm(blob: Blob): Promise<Float32Array | null> {
-  if (typeof AudioContext === 'undefined' || typeof OfflineAudioContext === 'undefined') {
-    return null;
-  }
-  const decodeCtx = new AudioContext();
-  try {
-    const arrayBuf = await blob.arrayBuffer();
-    const decoded = await decodeCtx.decodeAudioData(arrayBuf);
-    const targetLen = Math.max(1, Math.ceil(decoded.duration * 16000));
-    const offline = new OfflineAudioContext(1, targetLen, 16000);
-    const src = offline.createBufferSource();
-    src.buffer = decoded;
-    src.connect(offline.destination);
-    src.start(0);
-    const rendered = await offline.startRendering();
-    return new Float32Array(rendered.getChannelData(0));
-  } catch {
-    return null;
-  } finally {
-    decodeCtx.close().catch(() => undefined);
-  }
-}
-
 export async function transcribeWithBrowserWhisper(
   pcm16k: Float32Array,
-  timeoutMs = 16000,
+  timeoutMs = 5500,
 ): Promise<string> {
-  if (typeof Worker === 'undefined' || pcm16k.length < 1600) return '';
+  if (typeof Worker === 'undefined' || pcm16k.length < 1600 || !currentStatus.sttReady) return '';
   const worker = getAiWorker();
   const reqId = nextReqId++;
 

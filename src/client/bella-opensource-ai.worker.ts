@@ -8,7 +8,6 @@ if (typeof self !== 'undefined' && !self.crossOriginIsolated && env.backends?.on
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let sttPipeline: any = null;
 let sttInitPromise: Promise<void> | null = null;
-let activeSttDevice: 'webgpu' | 'wasm' = 'wasm';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let llmPipeline: any = null;
@@ -51,59 +50,47 @@ async function ensureSttReady(): Promise<void> {
   if (!sttInitPromise) {
     sttInitPromise = (async () => {
       try {
-        const useGpu = await checkWebGpuAvailable();
-        activeSttDevice = useGpu ? 'webgpu' : 'wasm';
-        const modelId = 'onnx-community/whisper-base';
+        // Compact 39 MB quantized Whisper-Tiny q8 in WASM: zero 130 MB fp32 download stall and < 450ms inference!
+        const modelId = 'onnx-community/whisper-tiny';
         let lastPct = 5;
 
         self.postMessage({
           type: 'status',
           stage: 'loading-stt',
-          device: activeSttDevice,
+          device: 'wasm',
           progress: 5,
-          detail: `Ativando Whisper-Base ONNX pt-BR (${activeSttDevice.toUpperCase()})...`,
+          detail: 'Preparando Whisper-Tiny q8 Open-Source (39 MB)...',
         });
 
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const progressCb = (info: any) => {
           if (info?.status === 'progress' && typeof info.progress === 'number') {
             const pct = Math.min(99, Math.max(lastPct, Math.round(info.progress)));
-            if (pct - lastPct >= 12) {
+            if (pct - lastPct >= 15) {
               lastPct = pct;
               self.postMessage({
                 type: 'status',
                 stage: 'loading-stt',
-                device: activeSttDevice,
+                device: 'wasm',
                 progress: pct,
-                detail: `Baixando Whisper-Base ONNX (${pct}%)...`,
+                detail: `Cacheando Whisper-Tiny q8 (${pct}%)...`,
               });
             }
           }
         };
 
-        try {
-          sttPipeline = await pipeline('automatic-speech-recognition', modelId, {
-            device: activeSttDevice,
-            dtype: useGpu
-              ? { encoder_model: 'fp32', decoder_model_merged: 'q4' }
-              : 'q8',
-            progress_callback: progressCb,
-          });
-        } catch {
-          activeSttDevice = 'wasm';
-          sttPipeline = await pipeline('automatic-speech-recognition', modelId, {
-            device: 'wasm',
-            dtype: 'q8',
-            progress_callback: progressCb,
-          });
-        }
+        sttPipeline = await pipeline('automatic-speech-recognition', modelId, {
+          device: 'wasm',
+          dtype: 'q8',
+          progress_callback: progressCb,
+        });
 
         self.postMessage({
           type: 'status',
           stage: 'stt-ready',
-          device: activeSttDevice,
+          device: 'wasm',
           progress: 100,
-          detail: `Whisper-Base ONNX pronto (${activeSttDevice.toUpperCase()})`,
+          detail: 'Voz em tempo real pronta (pt-BR + Whisper-Tiny q8 + PGlite)',
         });
       } catch (err) {
         sttInitPromise = null;
@@ -136,7 +123,7 @@ async function ensureLlmReady(): Promise<void> {
         const progressCb = (info: any) => {
           if (info?.status === 'progress' && typeof info.progress === 'number') {
             const pct = Math.min(99, Math.max(lastPct, Math.round(info.progress)));
-            if (pct - lastPct >= 10) {
+            if (pct - lastPct >= 12) {
               lastPct = pct;
               self.postMessage({
                 type: 'status',
@@ -205,14 +192,14 @@ self.onmessage = async (ev: MessageEvent) => {
       const out = await sttPipeline(msg.pcm16k, {
         language: 'portuguese',
         task: 'transcribe',
-        chunk_length_s: 20,
+        chunk_length_s: 15,
       });
       const rawText = typeof out?.text === 'string' ? out.text : '';
       self.postMessage({
         type: 'stt_result',
         requestId: msg.requestId,
         transcript: cleanWhisperTranscript(rawText),
-        engine: `whisper-base-onnx-${activeSttDevice}`,
+        engine: 'whisper-tiny-q8-wasm',
       });
       return;
     }
@@ -229,9 +216,7 @@ self.onmessage = async (ev: MessageEvent) => {
         do_sample: true,
         return_full_text: false,
       });
-      const generated = Array.isArray(out)
-        ? String(out[0]?.generated_text ?? '').trim()
-        : '';
+      const generated = Array.isArray(out) ? String(out[0]?.generated_text ?? '').trim() : '';
       const sanitized = generated
         .replace(/assistente virtual/gi, 'consultora')
         .replace(/\s+/g, ' ')

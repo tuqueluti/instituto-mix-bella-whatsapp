@@ -224,7 +224,13 @@ export async function transcribeBellaUserAudio(params: {
   }
 
   const rawMime = (params.mimeType || 'audio/webm').split(';')[0]!.trim() || 'audio/webm';
-  const ext = rawMime.includes('mp4') ? 'mp4' : rawMime.includes('ogg') ? 'ogg' : 'webm';
+  const ext = rawMime.includes('wav')
+    ? 'wav'
+    : rawMime.includes('mp4')
+      ? 'mp4'
+      : rawMime.includes('ogg')
+        ? 'ogg'
+        : 'webm';
   const tmpFile = path.join(os.tmpdir(), `bella_stt_${crypto.randomUUID().slice(0, 8)}.${ext}`);
 
   // 1. Primary Open-Source Engine: Persistent Faster-Whisper (Systran/faster-whisper-small MIT, ~320ms warm, zero API quota!)

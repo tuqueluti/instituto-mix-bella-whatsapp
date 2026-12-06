@@ -315,11 +315,16 @@ function ensureBrowserWorker(): Worker {
 export function warmupBellaNeuralWorkerInBackground(): void {
   detectRuntimeMode().then((mode) => {
     getStudioManifest().catch(() => undefined);
-    // Pre-warm lock-free PGlite in browser-portable mode so the very first message replies in < 25ms!
+    // Pre-warm lock-free PGlite + compact Whisper-Tiny q8 in browser-portable mode!
     if (mode === 'browser-portable') {
       import('./browser-runtime.js')
         .then(({ getBrowserDatabase }) => getBrowserDatabase())
         .catch(() => undefined);
+      setTimeout(() => {
+        import('./bella-opensource-client.js')
+          .then(({ warmupBrowserWhisperStt }) => warmupBrowserWhisperStt())
+          .catch(() => undefined);
+      }, 1400);
     }
   });
 }

@@ -116,6 +116,7 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
   const [voiceNoteRecording, setVoiceNoteRecording] = useState(false);
   const [micLevel01, setMicLevel01] = useState(0);
   const [userSpeakingNow, setUserSpeakingNow] = useState(false);
+  const [liveSpeechPreview, setLiveSpeechPreview] = useState('');
   const [sttTranscribing, setSttTranscribing] = useState(false);
   const [bellaThinking, setBellaThinking] = useState(false);
   const [assistantSpeaking, setAssistantSpeaking] = useState(false);
@@ -161,7 +162,7 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
     if (streamBoxRef.current) {
       streamBoxRef.current.scrollTop = streamBoxRef.current.scrollHeight;
     }
-  }, [entries, bellaThinking, sttTranscribing]);
+  }, [entries, bellaThinking, sttTranscribing, liveSpeechPreview]);
 
   const appendEntry = (role: SimEntry['role'], modality: string, text: string) => {
     setEntries((prev) => [
@@ -197,8 +198,12 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
       onTranscribing: (tr) => {
         if (!cancelled) setSttTranscribing(tr);
       },
+      onLivePreview: (preview) => {
+        if (!cancelled) setLiveSpeechPreview(preview);
+      },
       onUtteranceTranscribed: (transcript) => {
         if (!cancelled && transcript.trim()) {
+          setLiveSpeechPreview('');
           void sendTurnRef.current(transcript.trim(), 'text');
         }
       },
@@ -466,8 +471,12 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
               setMicLevel01(0);
             }
           },
+          onLivePreview: (preview) => {
+            setLiveSpeechPreview(preview);
+          },
           onUtteranceTranscribed: (transcript) => {
             setVoiceNoteRecording(false);
+            setLiveSpeechPreview('');
             setMicLevel01(0);
             if (transcript.trim()) {
               void sendSimulatedTurn(transcript.trim(), 'audio_note');
@@ -1082,9 +1091,15 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
           );
         })}
 
+        {liveSpeechPreview && (
+          <div className="sim-bubble-user" style={{ opacity: 0.9, fontStyle: 'italic' }}>
+            🎙️ {liveSpeechPreview}...
+          </div>
+        )}
+
         {(sttTranscribing || bellaThinking) && (
           <div className="sim-bubble-bot" style={{ opacity: 0.85, fontStyle: 'italic', color: '#34d399' }}>
-            {sttTranscribing ? '🎙️ Ouvindo o que você falou...' : '💬 Bella respondendo...'}
+            {sttTranscribing ? '🎙️ Finalizando sua fala...' : '💬 Bella respondendo...'}
           </div>
         )}
       </div>

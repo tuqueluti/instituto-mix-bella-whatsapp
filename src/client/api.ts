@@ -5,8 +5,13 @@ type RuntimeResolution = {
 };
 
 let runtimeResolutionPromise: Promise<RuntimeResolution> | null = null;
+let lastPortableResolutionMs = 0;
+let permanentPortableLock = false;
 
-async function probeHealthEndpoint(baseUrl: string, timeoutMs: number): Promise<{ ok: boolean; voiceGatewayPort?: number }> {
+async function probeHealthEndpoint(
+  baseUrl: string,
+  timeoutMs: number,
+): Promise<{ ok: boolean; voiceGatewayPort?: number }> {
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -26,11 +31,22 @@ async function probeHealthEndpoint(baseUrl: string, timeoutMs: number): Promise<
 }
 
 export async function resolveRuntimeBackend(): Promise<RuntimeResolution> {
+  if (
+    runtimeResolutionPromise &&
+    !permanentPortableLock &&
+    lastPortableResolutionMs > 0 &&
+    Date.now() - lastPortableResolutionMs > 20000
+  ) {
+    // Periodically re-check local bridge if previously offline (e.g. server started after page opened)
+    runtimeResolutionPromise = null;
+  }
+
   if (!runtimeResolutionPromise) {
     runtimeResolutionPromise = (async () => {
-      // 1. Same-origin server (e.g. http://localhost:5173 Vite proxy — zero PNA issues!)
-      const sameOrigin = await probeHealthEndpoint('', 900);
+      // 1. Same-origin server (e.g. http://localhost:5173 Vite proxy)
+      const sameOrigin = await probeHealthEndpoint('', 750);
       if (sameOrigin.ok) {
+        lastPortableResolutionMs = 0;
         const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
         return {
           mode: 'server',
@@ -39,9 +55,10 @@ export async function resolveRuntimeBackend(): Promise<RuntimeResolution> {
         };
       }
 
-      // 2. Local bridge on 127.0.0.1:3080 (only if allowed by browser without Local Network Access block)
-      const localBridge = await probeHealthEndpoint('http://127.0.0.1:3080', 750);
+      // 2. Local bridge on 127.0.0.1:3080
+      const localBridge = await probeHealthEndpoint('http://127.0.0.1:3080', 550);
       if (localBridge.ok) {
+        lastPortableResolutionMs = 0;
         const gwPort = localBridge.voiceGatewayPort ?? 3081;
         const canUseWs = window.location.protocol !== 'https:';
         return {
@@ -51,7 +68,8 @@ export async function resolveRuntimeBackend(): Promise<RuntimeResolution> {
         };
       }
 
-      // 3. Standalone Open-Source Browser Mode (Lock-Free PGlite RAM + Whisper-Base ONNX + Qwen2.5 WebGPU + Voice Pack)
+      // 3. Standalone Open-Source Browser Mode (Lock-Free PGlite RAM + Real-Time SpeechRecognition + Whisper-Tiny q8)
+      lastPortableResolutionMs = Date.now();
       return {
         mode: 'browser-portable',
         serverBaseUrl: null,
@@ -63,6 +81,7 @@ export async function resolveRuntimeBackend(): Promise<RuntimeResolution> {
 }
 
 export function forcePortableFallbackMode(): void {
+  permanentPortableLock = true;
   runtimeResolutionPromise = Promise.resolve({
     mode: 'browser-portable',
     serverBaseUrl: null,
@@ -109,7 +128,6 @@ export async function apiFetch<T = unknown>(
     return data as T;
   } catch {
     clearTimeout(timer);
-    // Automatic self-healing failover! If local bridge times out or Chrome 158 blocks 127.0.0.1, seamlessly switch to in-browser PGlite + Open-Source AI!
     if (resolved.serverBaseUrl !== '') {
       forcePortableFallbackMode();
     }
