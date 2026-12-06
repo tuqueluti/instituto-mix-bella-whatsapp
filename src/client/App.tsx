@@ -121,7 +121,7 @@ export const App: React.FC = () => {
         );
         setConversations(res.conversations);
         const targetId =
-          preferredId ??
+          (preferredId && res.conversations.some((c) => c.id === preferredId) ? preferredId : null) ??
           (selectedConvId && res.conversations.some((c) => c.id === selectedConvId)
             ? selectedConvId
             : (res.conversations[0]?.id as string | undefined) ?? null);

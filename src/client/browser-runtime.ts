@@ -26,55 +26,54 @@ let browserDbPromise: Promise<AppDatabase> | null = null;
 export async function getBrowserDatabase(): Promise<AppDatabase> {
   if (!browserDbPromise) {
     browserDbPromise = (async () => {
-      const pglite = new PGlite('idb://im-bella-whatsapp-v1');
-      await pglite.waitReady;
+      try {
+        // Use fast lock-free in-memory PGlite (< 200ms boot) so IndexedDB multi-tab locks NEVER freeze Bella!
+        const pglite = new PGlite();
+        await pglite.waitReady;
 
-      const db: AppDatabase = {
-        engine: 'pglite-postgres',
-        async query<T = Record<string, unknown>>(
-          text: string,
-          params: unknown[] = [],
-        ): Promise<DbQueryResult<T>> {
-          const res = await pglite.query<T>(text, params);
-          return { rows: res.rows, rowCount: res.affectedRows ?? res.rows.length };
-        },
-        async exec(sql: string): Promise<void> {
-          await pglite.exec(sql);
-        },
-        async transaction<R>(fn: (tx: SqlExecutor) => Promise<R>): Promise<R> {
-          return pglite.transaction(async (pgTx) => {
-            const tx: SqlExecutor = {
-              async query<T = Record<string, unknown>>(
-                text: string,
-                params: unknown[] = [],
-              ): Promise<DbQueryResult<T>> {
-                const res = await pgTx.query<T>(text, params);
-                return { rows: res.rows, rowCount: res.affectedRows ?? res.rows.length };
-              },
-              async exec(sql: string): Promise<void> {
-                await pgTx.exec(sql);
-              },
-            };
-            return fn(tx);
-          });
-        },
-        async close(): Promise<void> {
-          await pglite.close();
-        },
-      };
+        const db: AppDatabase = {
+          engine: 'pglite-postgres',
+          async query<T = Record<string, unknown>>(
+            text: string,
+            params: unknown[] = [],
+          ): Promise<DbQueryResult<T>> {
+            const res = await pglite.query<T>(text, params);
+            return { rows: res.rows, rowCount: res.affectedRows ?? res.rows.length };
+          },
+          async exec(sql: string): Promise<void> {
+            await pglite.exec(sql);
+          },
+          async transaction<R>(fn: (tx: SqlExecutor) => Promise<R>): Promise<R> {
+            return pglite.transaction(async (pgTx) => {
+              const tx: SqlExecutor = {
+                async query<T = Record<string, unknown>>(
+                  text: string,
+                  params: unknown[] = [],
+                ): Promise<DbQueryResult<T>> {
+                  const res = await pgTx.query<T>(text, params);
+                  return { rows: res.rows, rowCount: res.affectedRows ?? res.rows.length };
+                },
+                async exec(sql: string): Promise<void> {
+                  await pgTx.exec(sql);
+                },
+              };
+              return fn(tx);
+            });
+          },
+          async close(): Promise<void> {
+            await pglite.close();
+          },
+        };
 
-      const migCheck = await db
-        .query<{ version: string }>(`select version from schema_migrations where version = '001_init.sql'`)
-        .catch(() => ({ rows: [] }));
-
-      if (migCheck.rows.length === 0) {
         await db.exec(initMigrationSql);
         await db.query(`insert into schema_migrations (version) values ('001_init.sql') on conflict do nothing`);
+        await importOfficialCatalogs(db);
+        await seedDemoEnvironment(db);
+        return db;
+      } catch (err) {
+        browserDbPromise = null;
+        throw err;
       }
-
-      await importOfficialCatalogs(db);
-      await seedDemoEnvironment(db);
-      return db;
     })();
   }
   return browserDbPromise;
@@ -398,11 +397,11 @@ export async function handleBrowserApiRequest<T = unknown>(
     }
     return {
       environment: 'demo',
-      databaseEngine: 'pglite-wasm-browser (IndexedDB)',
-      voiceGatewayWsUrl: 'WebRTC / WebSpeech Portátil (Navegador)',
+      databaseEngine: 'pglite-wasm-ram-lockfree (Apache-2.0)',
+      voiceGatewayWsUrl: 'Whisper-Base ONNX + Kokoro-82M q8 + Aoede 48 kHz (Open-Source Browser)',
       geminiLive: {
-        liveModel: 'gemini-2.5-flash-native-audio-preview (Bella · Aoede)',
-        apiKeyDisplay: 'Modo Portátil Browser (Chave mantida apenas em backend)',
+        liveModel: 'Qwen2.5-0.5B WebGPU / Faster-Whisper MIT / Kokoro-82M Apache-2.0',
+        apiKeyDisplay: '100% Open-Source Autônomo no Navegador (Zero API Obrigatória)',
       },
       businessNumbers: numbers.rows,
       settings: settingsMap,

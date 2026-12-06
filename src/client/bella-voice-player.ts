@@ -1,4 +1,4 @@
-import { detectRuntimeMode, resolveRuntimeBackend } from './api.js';
+import { detectRuntimeMode, forcePortableFallbackMode, resolveRuntimeBackend } from './api.js';
 import { normalizePortugueseForTts } from '../voice/ptbr-g2p.js';
 import {
   BELLA_INTONATION_SPECS,
@@ -105,7 +105,6 @@ export function updateBellaVoiceSettings(patch: Partial<BellaVoiceSettings>): Be
       : currentSettings.intonationId;
   const spec = BRAZILIAN_ACCENT_SPECS[nextAccent];
 
-  // Keep warmth, expressiveness and speed steady across accent switches so Bella's timbre never drifts!
   currentSettings = {
     accentId: nextAccent,
     intonationId: nextInton,
@@ -162,7 +161,6 @@ export function subscribeBellaEngine(
 
 function applyDynamicEqToWebAudio() {
   if (!warmthFilter || !presenceFilter) return;
-  // Subtle +/- 0.35 dB trim only so Bella's vocal identity remains 100% locked across all turns
   const warmthBias = (currentSettings.warmth - 68) / 100;
   const exprBias = (currentSettings.expressiveness - 82) / 100;
   warmthFilter.gain.value = 0.45 + warmthBias * 0.4;
@@ -209,6 +207,40 @@ function getAudioContext(): { ctx: AudioContext; gain: GainNode } {
     audioCtx.resume().catch(() => undefined);
   }
   return { ctx: audioCtx, gain: masterGain! };
+}
+
+/**
+ * Unlocks WebAudio synchronously during any user click/tap/keypress so async DB/AI turns
+ * never hit Chrome's suspended AudioContext deadlock.
+ */
+export function unlockBellaAudioGesture(): void {
+  try {
+    const { ctx } = getAudioContext();
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => undefined);
+    }
+  } catch {
+    // ignore if headless / unsupported
+  }
+}
+
+if (typeof window !== 'undefined') {
+  const onFirstGesture = () => {
+    unlockBellaAudioGesture();
+  };
+  window.addEventListener('pointerdown', onFirstGesture, { passive: true });
+  window.addEventListener('keydown', onFirstGesture, { passive: true });
+}
+
+async function ensureContextRunningOrSkip(ctx: AudioContext): Promise<boolean> {
+  if ((ctx.state as string) === 'running') return true;
+  if (ctx.state === 'suspended') {
+    await Promise.race([
+      ctx.resume().catch(() => undefined),
+      new Promise<void>((r) => setTimeout(r, 320)),
+    ]);
+  }
+  return (ctx.state as string) === 'running';
 }
 
 async function sha1Hex14(input: string): Promise<string> {
@@ -281,12 +313,18 @@ function ensureBrowserWorker(): Worker {
 }
 
 export function warmupBellaNeuralWorkerInBackground(): void {
-  detectRuntimeMode().then(() => {
+  detectRuntimeMode().then((mode) => {
     getStudioManifest().catch(() => undefined);
+    // Pre-warm lock-free PGlite in browser-portable mode so the very first message replies in < 25ms!
+    if (mode === 'browser-portable') {
+      import('./browser-runtime.js')
+        .then(({ getBrowserDatabase }) => getBrowserDatabase())
+        .catch(() => undefined);
+    }
   });
 }
 
-function playDecodedBufferAndWait(
+async function playDecodedBufferAndWait(
   ctx: AudioContext,
   gain: GainNode,
   audioBuf: AudioBuffer,
@@ -294,32 +332,29 @@ function playDecodedBufferAndWait(
   reqId: number,
   badgeLabel: string,
 ): Promise<void> {
+  if (activeRequestId !== reqId) return;
+  const isRunning = await ensureContextRunningOrSkip(ctx);
+  if (!isRunning || activeRequestId !== reqId) {
+    // Never lock speaking=true or mute the microphone if browser blocked autoplay prior to user click!
+    notifySpeaking(false);
+    return;
+  }
+
   return new Promise<void>((resolve) => {
-    if (activeRequestId !== reqId) {
-      resolve();
-      return;
-    }
+    let settled = false;
     const src = ctx.createBufferSource();
     src.buffer = audioBuf;
-    // Uniform playbackRate across ALL sources (zero pitch/formant shift!)
     src.playbackRate.value = rate;
     src.connect(gain);
     activeSources.push(src);
-    activeFinishResolvers.push(resolve);
 
-    playStartedAtMs = Date.now();
-    totalScheduledDurationMs = (audioBuf.duration / rate) * 1000;
-    notifySpeaking(true);
-    notifyState({
-      state: 'studio-pack-ready',
-      detail: `Bella falando (${badgeLabel})`,
-      progress: 100,
-    });
-
-    src.onended = () => {
+    const expectedMs = Math.ceil((audioBuf.duration / rate) * 1000);
+    const finishOnce = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(safetyTimer);
       activeSources = activeSources.filter((x) => x !== src);
-      activeFinishResolvers = activeFinishResolvers.filter((r) => r !== resolve);
-      resolve();
+      activeFinishResolvers = activeFinishResolvers.filter((r) => r !== finishOnce);
       if (activeSources.length === 0 && activeRequestId === reqId) {
         notifySpeaking(false);
         notifyState({
@@ -328,8 +363,27 @@ function playDecodedBufferAndWait(
           progress: 100,
         });
       }
+      resolve();
     };
-    src.start();
+
+    const safetyTimer = setTimeout(finishOnce, expectedMs + 700);
+    activeFinishResolvers.push(finishOnce);
+
+    playStartedAtMs = Date.now();
+    totalScheduledDurationMs = expectedMs;
+    notifySpeaking(true);
+    notifyState({
+      state: 'studio-pack-ready',
+      detail: `Bella falando (${badgeLabel})`,
+      progress: 100,
+    });
+
+    src.onended = finishOnce;
+    try {
+      src.start();
+    } catch {
+      finishOnce();
+    }
   });
 }
 
@@ -345,7 +399,6 @@ export async function speakBellaNeural(
     ...overrideSettings,
   };
   const spec = BRAZILIAN_ACCENT_SPECS[effective.accentId] ?? BRAZILIAN_ACCENT_SPECS.nacional;
-  // Strictly lock playbackRate to user speed (1.0 default) so pitch/timbre NEVER shifts between clips!
   const rate = Math.max(0.9, Math.min(1.12, effective.speed));
 
   const reqId = ++requestCounter;
@@ -358,7 +411,7 @@ export async function speakBellaNeural(
   const normKey = normalizePortugueseForTts(rawText).toLowerCase();
   const hashKey = await sha1Hex14(normKey);
 
-  // TIER 0: Instant 0ms RAM AudioBuffer Cache (guarantees 100% identical replay)
+  // TIER 0: Instant 0ms RAM AudioBuffer Cache
   const memCached = decodedAudioCache.get(hashKey);
   if (memCached) {
     await playDecodedBufferAndWait(ctx, gain, memCached, rate, reqId, spec.shortBadge);
@@ -381,11 +434,11 @@ export async function speakBellaNeural(
         return;
       }
     } catch {
-      // Proceed to Tier 2 live Aoede synthesis
+      // Proceed to Tier 2 synthesis
     }
   }
 
-  // TIER 2A: Live Locked Single-Model Aoede 48 kHz Engine with Parallel Sentence Pipelining (< 950ms first word!)
+  // TIER 2A: Live Locked Single-Model Aoede 48 kHz Engine with Parallel Sentence Pipelining
   const backend = await resolveRuntimeBackend();
   if (backend.mode === 'server' && backend.serverBaseUrl !== null) {
     try {
@@ -395,7 +448,6 @@ export async function speakBellaNeural(
         progress: 100,
       });
 
-      // Split into balanced spoken clauses so Clause 1 plays in < 950ms while Clause 2 pre-fetches in parallel!
       const rawClauses = rawText
         .replace(/\*\*/g, '')
         .split(/(?<=[.!?])\s+/)
@@ -411,31 +463,42 @@ export async function speakBellaNeural(
       }
       const finalClauses = clauses.length > 0 ? clauses : [rawText];
 
-      // Fire parallel TTS fetches for all clauses simultaneously!
       const clauseBufferPromises = finalClauses.map(async (clauseText) => {
         const cNorm = normalizePortugueseForTts(clauseText).toLowerCase();
         const cHash = await sha1Hex14(cNorm);
         const existing = decodedAudioCache.get(cHash);
         if (existing) return existing;
 
-        const res = await fetch(`${backend.serverBaseUrl}/api/voice/tts`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            text: clauseText,
-            accentId: effective.accentId,
-            intonationId: effective.intonationId,
-            intensity: effective.intensity,
-            warmth: effective.warmth,
-            expressiveness: effective.expressiveness,
-            speed: 1.0,
-          }),
-        });
-        if (!res.ok) return null;
-        const wavArr = await res.arrayBuffer();
-        const buf = await ctx.decodeAudioData(wavArr);
-        decodedAudioCache.set(cHash, buf);
-        return buf;
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 5500);
+        try {
+          const res = await fetch(`${backend.serverBaseUrl}/api/voice/tts`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: ctrl.signal,
+            body: JSON.stringify({
+              text: clauseText,
+              accentId: effective.accentId,
+              intonationId: effective.intonationId,
+              intensity: effective.intensity,
+              warmth: effective.warmth,
+              expressiveness: effective.expressiveness,
+              speed: 1.0,
+            }),
+          });
+          clearTimeout(timer);
+          if (!res.ok) return null;
+          const wavArr = await res.arrayBuffer();
+          const buf = await ctx.decodeAudioData(wavArr);
+          decodedAudioCache.set(cHash, buf);
+          return buf;
+        } catch {
+          clearTimeout(timer);
+          if (backend.serverBaseUrl !== '') {
+            forcePortableFallbackMode();
+          }
+          return null;
+        }
       });
 
       let playedAny = false;
@@ -444,7 +507,7 @@ export async function speakBellaNeural(
         const buf = await clauseBufferPromises[i];
         if (!buf || activeRequestId !== reqId) continue;
         playedAny = true;
-        await playDecodedBufferAndWait(ctx, gain, buf, (rate * 1.02), reqId, spec.shortBadge);
+        await playDecodedBufferAndWait(ctx, gain, buf, rate * 1.02, reqId, spec.shortBadge);
       }
       if (playedAny) return;
     } catch {
@@ -452,16 +515,42 @@ export async function speakBellaNeural(
     }
   }
 
-  // TIER 2B: Offline Browser Web Worker (only if offline without server/bridge and phrase not in pack)
+  // TIER 2B: Open-Source Kokoro-82M q8 ONNX Browser Worker (multiplexed listener + safety timeout)
+  const isRunning = await ensureContextRunningOrSkip(ctx);
+  if (!isRunning || activeRequestId !== reqId) {
+    notifySpeaking(false);
+    return;
+  }
+
   await new Promise<void>((resolveDone) => {
-    activeFinishResolvers.push(resolveDone);
     const worker = ensureBrowserWorker();
     let scheduledTime = ctx.currentTime;
     let accumDurationMs = 0;
+    let settled = false;
 
-    worker.onmessage = (ev: MessageEvent) => {
+    const cleanupAndResolve = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(workerSafetyTimer);
+      worker.removeEventListener('message', onWorkerMessage);
+      activeFinishResolvers = activeFinishResolvers.filter((r) => r !== cleanupAndResolve);
+      if (activeRequestId === reqId && activeSources.length === 0) {
+        notifySpeaking(false);
+        notifyState({
+          state: 'neural-ready',
+          detail: `Bella · Voz consistente (${spec.shortBadge})`,
+          progress: 100,
+        });
+      }
+      resolveDone();
+    };
+
+    const workerSafetyTimer = setTimeout(cleanupAndResolve, 18000);
+    activeFinishResolvers.push(cleanupAndResolve);
+
+    const onWorkerMessage = (ev: MessageEvent) => {
       const data = ev.data as {
-        type: 'status' | 'chunk' | 'error';
+        type: 'status' | 'chunk' | 'done' | 'error';
         state?: string;
         device?: string;
         progress?: number;
@@ -476,7 +565,7 @@ export async function speakBellaNeural(
         if (data.state === 'loading') {
           notifyState({
             state: 'loading-neural-worker',
-            detail: `Carregando voz offline da Bella (${data.progress ?? 0}%)`,
+            detail: `Ativando Kokoro-82M q8 Open-Source (${data.progress ?? 0}%)`,
             progress: data.progress ?? 10,
           });
         } else if (data.state === 'ready') {
@@ -489,13 +578,18 @@ export async function speakBellaNeural(
         return;
       }
 
-      if (data.type === 'error' && data.requestId === reqId) {
-        activeFinishResolvers = activeFinishResolvers.filter((r) => r !== resolveDone);
-        resolveDone();
+      if (data.requestId !== reqId) return;
+
+      if (data.type === 'error' || data.type === 'done') {
+        cleanupAndResolve();
         return;
       }
 
-      if (data.type === 'chunk' && data.requestId === reqId && data.pcm) {
+      if (data.type === 'chunk' && data.pcm) {
+        if (activeRequestId !== reqId) {
+          cleanupAndResolve();
+          return;
+        }
         const pcm = data.pcm;
         let maxAbs = 0.01;
         for (let i = 0; i < pcm.length; i++) {
@@ -529,21 +623,20 @@ export async function speakBellaNeural(
 
         src.onended = () => {
           activeSources = activeSources.filter((x) => x !== src);
-          if (activeSources.length === 0 && data.isLast && activeRequestId === reqId) {
-            activeFinishResolvers = activeFinishResolvers.filter((r) => r !== resolveDone);
-            notifySpeaking(false);
-            notifyState({
-              state: 'neural-ready',
-              detail: `Bella · Voz consistente (${spec.shortBadge})`,
-              progress: 100,
-            });
-            resolveDone();
+          if (activeSources.length === 0 && data.isLast) {
+            cleanupAndResolve();
           }
         };
 
-        src.start(startAt);
+        try {
+          src.start(startAt);
+        } catch {
+          cleanupAndResolve();
+        }
       }
     };
+
+    worker.addEventListener('message', onWorkerMessage);
 
     notifyState({
       state: 'synthesizing',

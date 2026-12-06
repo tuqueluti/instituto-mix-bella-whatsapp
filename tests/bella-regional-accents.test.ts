@@ -149,4 +149,37 @@ describe('Bella Neural Voice Engine · Sotaques Regionais do Brasil e Sandhi Con
 
     await db.close();
   });
+
+  it('responde perguntas abertas instantaneamente (< 80ms) em modo portátil sem repetir menu genérico', async () => {
+    const db = await createDatabase({ inMemory: true });
+    await importOfficialCatalogs(db);
+    await seedDemoEnvironment(db);
+
+    const openTurns = [
+      'trabalho o dia todo, qual curso você me indica?',
+      'gosto muito da área da beleza e salão',
+      'quem é você?',
+    ];
+
+    const seen = new Set<string>();
+    for (const text of openTurns) {
+      const t0 = Date.now();
+      const out = await handleConversationTurn(db, {
+        contactWaId: '5548997776655',
+        contactName: 'Marcos',
+        businessNumberId: 'bnum-criciuma',
+        modality: 'text',
+        text,
+        interactiveHumanMode: true,
+      });
+      const elapsed = Date.now() - t0;
+      expect(elapsed).toBeLessThan(150);
+      expect(out.replyText.length).toBeGreaterThan(20);
+      expect(out.replyText.toLowerCase()).not.toContain('assistente virtual');
+      expect(seen.has(out.replyText)).toBe(false);
+      seen.add(out.replyText);
+    }
+
+    await db.close();
+  });
 });

@@ -20,6 +20,7 @@ import {
   stopBellaAudio,
   subscribeBellaEngine,
   warmupBellaNeuralWorkerInBackground,
+  unlockBellaAudioGesture,
   getBellaEngineState,
   getBellaVoiceSettings,
   updateBellaVoiceSettings,
@@ -27,6 +28,13 @@ import {
   type NeuralEngineState,
 } from './bella-voice-player.js';
 import { startContinuousBellaMic, type ContinuousMicController } from './bella-mic-capture.js';
+import {
+  getOpenSourceAiStatus,
+  subscribeOpenSourceAiStatus,
+  warmupBrowserQwenLlm,
+  warmupBrowserWhisperStt,
+  type OpenSourceAiStatus,
+} from './bella-opensource-client.js';
 import {
   BRAZILIAN_ACCENT_SPECS,
   MACRO_REGIONS_ORDER,
@@ -81,6 +89,7 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
   const [autoSpeakChat, setAutoSpeakChat] = useState(true);
   const [engineState, setEngineState] = useState<NeuralEngineState>(getBellaEngineState());
   const [voiceSettings, setVoiceSettings] = useState<BellaVoiceSettings>(getBellaVoiceSettings());
+  const [openSourceAi, setOpenSourceAi] = useState<OpenSourceAiStatus>(getOpenSourceAiStatus());
 
   const [entries, setEntries] = useState<SimEntry[]>([
     {
@@ -131,9 +140,11 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
       (st) => setEngineState(st),
       (nextSettings) => setVoiceSettings(nextSettings),
     );
+    const unsubOs = subscribeOpenSourceAiStatus((st) => setOpenSourceAi(st));
     warmupBellaNeuralWorkerInBackground();
     return () => {
       unsub();
+      unsubOs();
       stopBellaAudio();
       callMicCtrlRef.current?.stop();
       voiceNoteCtrlRef.current?.stop();
@@ -245,6 +256,7 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
   const sendSimulatedTurn = async (textToSend: string, modality: 'text' | 'audio_note' = 'text') => {
     const trimmed = textToSend.trim();
     if (!trimmed) return;
+    unlockBellaAudioGesture();
     setInputText('');
 
     const turnStartedMs = Date.now();
@@ -350,9 +362,14 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
           setLastCallTelemetry(`Resposta da Bella em ${Date.now() - turnStartedMs}ms · escuta contínua ativa`);
           appendEntry('bot', 'Bella (chamada)', turnOut.replyText);
           onActivity(turnOut.conversationId);
-          await speakBellaNeural(turnOut.replyText);
-        }
-        if (turnOut.callShouldEnd) {
+          speakBellaNeural(turnOut.replyText)
+            .then(() => {
+              if (turnOut.callShouldEnd) {
+                void hangupCall();
+              }
+            })
+            .catch(() => undefined);
+        } else if (turnOut.callShouldEnd) {
           await hangupCall();
         }
       } catch (err) {
@@ -421,6 +438,7 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
   sendTurnRef.current = sendSimulatedTurn;
 
   const toggleVoiceNoteRecording = async () => {
+    unlockBellaAudioGesture();
     if (inputText.trim()) {
       void sendSimulatedTurn(inputText, 'audio_note');
       return;
@@ -471,7 +489,11 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
 
   const startLiveCall = async () => {
     if (callActive) return;
+    unlockBellaAudioGesture();
     const backend = await resolveRuntimeBackend();
+    if (backend.mode === 'browser-portable' || backend.serverBaseUrl === null) {
+      warmupBrowserWhisperStt();
+    }
 
     // HTTPS GitHub Pages -> HTTP local bridge: use CORS HTTP call turns (avoids Mixed Content ws:// block!)
     if (backend.mode === 'server' && !backend.voiceWsUrl) {
@@ -719,7 +741,46 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
           </div>
         </div>
 
-        <div style={{ fontSize: 10.5, color: '#8696a0', marginBottom: 7 }}>{engineState.detail}</div>
+        <div style={{ fontSize: 10.5, color: '#8696a0', marginBottom: 4 }}>{engineState.detail}</div>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 6,
+            fontSize: 10,
+            color: '#9fb1bc',
+            background: '#111b21',
+            border: '1px solid #23333d',
+            borderRadius: 5,
+            padding: '3px 7px',
+            marginBottom: 7,
+          }}
+        >
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            HF Open-Source: {openSourceAi.detail}
+          </span>
+          {!openSourceAi.llmReady && openSourceAi.stage !== 'loading-llm' && (
+            <button
+              type="button"
+              onClick={() => warmupBrowserQwenLlm()}
+              style={{
+                background: '#132a23',
+                color: '#34d399',
+                border: '1px solid #1f5142',
+                borderRadius: 4,
+                padding: '1px 6px',
+                fontSize: 9.5,
+                fontWeight: 600,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+              title="Carregar Qwen2.5-0.5B-Instruct (Apache-2.0) via WebGPU/WASM no navegador"
+            >
+              + Qwen2.5 WebGPU
+            </button>
+          )}
+        </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
           <select

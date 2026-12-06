@@ -1,4 +1,4 @@
-import { StyleTextToSpeech2Model, AutoTokenizer, Tensor } from '@huggingface/transformers';
+import { StyleTextToSpeech2Model, AutoTokenizer, Tensor, env } from '@huggingface/transformers';
 import { normalizePortugueseForTts, textToKokoroPtBrIpa } from '../voice/ptbr-g2p.js';
 import {
   BRAZILIAN_ACCENT_SPECS,
@@ -6,6 +6,11 @@ import {
   type BellaAccentId,
   type BellaVoiceSettings,
 } from '../voice/brazilian-accents.js';
+
+env.allowLocalModels = false;
+if (typeof self !== 'undefined' && !self.crossOriginIsolated && env.backends?.onnx?.wasm) {
+  env.backends.onnx.wasm.numThreads = 1;
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let model: any = null;
@@ -15,19 +20,7 @@ let allowedSet: Set<string> = new Set();
 let warmVelvetVoice: Float32Array | null = null;
 let studioHdVoice: Float32Array | null = null;
 let initPromise: Promise<void> | null = null;
-let activeDevice: 'webgpu' | 'wasm' = 'wasm';
-
-async function hasWebGpu(): Promise<boolean> {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const nav = self.navigator as any;
-    if (!nav?.gpu) return false;
-    const adapter = await nav.gpu.requestAdapter();
-    return Boolean(adapter);
-  } catch {
-    return false;
-  }
-}
+const activeDevice: 'wasm' = 'wasm';
 
 function morphVoiceSlice(
   studioHd: Float32Array,
@@ -52,11 +45,11 @@ function shapeSentenceAudio(pcm: Float32Array, sampleRate = 24000): Float32Array
   const fadeOut = Math.min(Math.floor(sampleRate * 0.016), pcm.length);
   for (let i = 0; i < pcm.length; i++) {
     const raw = Number.isFinite(pcm[i]) ? pcm[i]! : 0;
-    let env = 1.0;
-    if (i < fadeIn) env = i / fadeIn;
-    else if (i > pcm.length - fadeOut) env = (pcm.length - i) / fadeOut;
+    let envGain = 1.0;
+    if (i < fadeIn) envGain = i / fadeIn;
+    else if (i > pcm.length - fadeOut) envGain = (pcm.length - i) / fadeOut;
     const room = (Math.random() - 0.5) * 0.0005;
-    out[i] = raw * env + room;
+    out[i] = raw * envGain + room;
   }
   return out;
 }
@@ -64,53 +57,40 @@ function shapeSentenceAudio(pcm: Float32Array, sampleRate = 24000): Float32Array
 async function ensureInitialized(voiceBinUrl: string, studioHdBinUrl?: string) {
   if (!initPromise) {
     initPromise = (async () => {
-      const useGpu = await hasWebGpu();
-      activeDevice = useGpu ? 'webgpu' : 'wasm';
-      const dtype = useGpu ? 'fp32' : 'q8';
-
-      self.postMessage({ type: 'status', state: 'loading', device: activeDevice, progress: 5 });
-
-      const sigRes = await fetch(voiceBinUrl);
-      const sigBuf = await sigRes.arrayBuffer();
-      warmVelvetVoice = new Float32Array(sigBuf);
-
-      if (studioHdBinUrl) {
-        try {
-          const hdRes = await fetch(studioHdBinUrl);
-          if (hdRes.ok) {
-            const hdBuf = await hdRes.arrayBuffer();
-            studioHdVoice = new Float32Array(hdBuf);
-          }
-        } catch {
-          // Fallback cleanly to warmVelvetVoice
-        }
-      }
-      if (!studioHdVoice) studioHdVoice = warmVelvetVoice;
-
-      const modelId = 'onnx-community/Kokoro-82M-v1.0-ONNX';
-      let lastPct = 5;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const progressCb = (info: any) => {
-        if (info?.status === 'progress' && typeof info.progress === 'number') {
-          const pct = Math.min(99, Math.max(lastPct, Math.round(info.progress)));
-          if (pct - lastPct >= 10) {
-            lastPct = pct;
-            self.postMessage({ type: 'status', state: 'loading', device: activeDevice, progress: pct });
-          }
-        }
-      };
-
       try {
-        [tokenizer, model] = await Promise.all([
-          AutoTokenizer.from_pretrained(modelId, { progress_callback: progressCb }),
-          StyleTextToSpeech2Model.from_pretrained(modelId, {
-            dtype,
-            device: activeDevice,
-            progress_callback: progressCb,
-          }),
-        ]);
-      } catch {
-        activeDevice = 'wasm';
+        self.postMessage({ type: 'status', state: 'loading', device: activeDevice, progress: 5 });
+
+        const sigRes = await fetch(voiceBinUrl);
+        const sigBuf = await sigRes.arrayBuffer();
+        warmVelvetVoice = new Float32Array(sigBuf);
+
+        if (studioHdBinUrl) {
+          try {
+            const hdRes = await fetch(studioHdBinUrl);
+            if (hdRes.ok) {
+              const hdBuf = await hdRes.arrayBuffer();
+              studioHdVoice = new Float32Array(hdBuf);
+            }
+          } catch {
+            // Fallback cleanly to warmVelvetVoice
+          }
+        }
+        if (!studioHdVoice) studioHdVoice = warmVelvetVoice;
+
+        // Always use compact q8 (86 MB) in WASM single-thread safe mode to avoid 326 MB fp32 download stalls!
+        const modelId = 'onnx-community/Kokoro-82M-v1.0-ONNX';
+        let lastPct = 5;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const progressCb = (info: any) => {
+          if (info?.status === 'progress' && typeof info.progress === 'number') {
+            const pct = Math.min(99, Math.max(lastPct, Math.round(info.progress)));
+            if (pct - lastPct >= 10) {
+              lastPct = pct;
+              self.postMessage({ type: 'status', state: 'loading', device: activeDevice, progress: pct });
+            }
+          }
+        };
+
         [tokenizer, model] = await Promise.all([
           AutoTokenizer.from_pretrained(modelId, { progress_callback: progressCb }),
           StyleTextToSpeech2Model.from_pretrained(modelId, {
@@ -119,12 +99,15 @@ async function ensureInitialized(voiceBinUrl: string, studioHdBinUrl?: string) {
             progress_callback: progressCb,
           }),
         ]);
-      }
 
-      allowedSet = new Set<string>(
-        (tokenizer.model.vocab as Array<string | null>).filter(Boolean) as string[],
-      );
-      self.postMessage({ type: 'status', state: 'ready', device: activeDevice, progress: 100 });
+        allowedSet = new Set<string>(
+          (tokenizer.model.vocab as Array<string | null>).filter(Boolean) as string[],
+        );
+        self.postMessage({ type: 'status', state: 'ready', device: activeDevice, progress: 100 });
+      } catch (err) {
+        initPromise = null;
+        throw err;
+      }
     })();
   }
   return initPromise;
@@ -151,7 +134,10 @@ self.onmessage = async (ev: MessageEvent) => {
         ? msg.settings.accentId
         : DEFAULT_BELLA_VOICE_SETTINGS.accentId;
     const spec = BRAZILIAN_ACCENT_SPECS[accentId];
-    const intensity = Math.max(0, Math.min(100, Number(msg.settings?.intensity ?? DEFAULT_BELLA_VOICE_SETTINGS.intensity)));
+    const intensity = Math.max(
+      0,
+      Math.min(100, Number(msg.settings?.intensity ?? DEFAULT_BELLA_VOICE_SETTINGS.intensity)),
+    );
     const warmth01 = Math.max(0, Math.min(1, Number(msg.settings?.warmth ?? spec.defaultWarmthWeight * 100) / 100));
     const prosody01 = Math.max(
       0,
@@ -160,18 +146,25 @@ self.onmessage = async (ev: MessageEvent) => {
     const userSpeed = Math.max(0.82, Math.min(1.20, Number(msg.settings?.speed ?? 1.0)));
     const finalSpeed = Number((spec.baseSpeed * userSpeed).toFixed(3));
 
-    const sentences = normalizePortugueseForTts(msg.text)
+    const validSentences = normalizePortugueseForTts(msg.text)
       .split(/(?<=[.!?])\s+/)
       .map((s) => s.trim())
-      .filter(Boolean);
+      .filter(Boolean)
+      .map((sText) => {
+        const ipa = [...textToKokoroPtBrIpa(sText, { accentId, intensity })]
+          .filter((c) => allowedSet.has(c))
+          .join('');
+        return { sText, ipa };
+      })
+      .filter((item) => Boolean(item.ipa));
 
-    for (let idx = 0; idx < sentences.length; idx++) {
-      const sText = sentences[idx]!;
-      const ipa = [...textToKokoroPtBrIpa(sText, { accentId, intensity })]
-        .filter((c) => allowedSet.has(c))
-        .join('');
-      if (!ipa || !warmVelvetVoice || !studioHdVoice) continue;
+    if (validSentences.length === 0 || !warmVelvetVoice || !studioHdVoice) {
+      self.postMessage({ type: 'done', requestId: msg.requestId });
+      return;
+    }
 
+    for (let idx = 0; idx < validSentences.length; idx++) {
+      const { sText, ipa } = validSentences[idx]!;
       const { input_ids } = tokenizer(ipa, { truncation: true });
       const seqLen = input_ids.dims.at(-1);
       const offset = 256 * Math.min(Math.max(seqLen - 2, 0), 509);
@@ -189,7 +182,7 @@ self.onmessage = async (ev: MessageEvent) => {
           type: 'chunk',
           requestId: msg.requestId,
           chunkIndex: idx,
-          isLast: idx === sentences.length - 1,
+          isLast: idx === validSentences.length - 1,
           pauseAfterMs: sText.endsWith('?') ? 185 : 145,
           sampleRate: 24000,
           pcm,

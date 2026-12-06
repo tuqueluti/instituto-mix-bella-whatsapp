@@ -20,7 +20,7 @@ async function probeHealthEndpoint(baseUrl: string, timeoutMs: number): Promise<
       }
     }
   } catch {
-    // Endpoint not reachable
+    // Endpoint not reachable or blocked by Chrome Local Network Access
   }
   return { ok: false };
 }
@@ -28,8 +28,8 @@ async function probeHealthEndpoint(baseUrl: string, timeoutMs: number): Promise<
 export async function resolveRuntimeBackend(): Promise<RuntimeResolution> {
   if (!runtimeResolutionPromise) {
     runtimeResolutionPromise = (async () => {
-      // 1. Same-origin server (e.g. http://localhost:5173 Vite proxy)
-      const sameOrigin = await probeHealthEndpoint('', 1100);
+      // 1. Same-origin server (e.g. http://localhost:5173 Vite proxy — zero PNA issues!)
+      const sameOrigin = await probeHealthEndpoint('', 900);
       if (sameOrigin.ok) {
         const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
         return {
@@ -39,9 +39,8 @@ export async function resolveRuntimeBackend(): Promise<RuntimeResolution> {
         };
       }
 
-      // 2. Local bridge on 127.0.0.1:3080 (allows GitHub Pages on Luti's PC to use live Aoede + Gemini 3.5 Flash Lite + STT!)
-      // Note: On HTTPS pages (GitHub Pages), ws://127.0.0.1 is blocked as Mixed Content by Chromium, so keep voiceWsUrl null to route call turns cleanly over HTTP CORS!
-      const localBridge = await probeHealthEndpoint('http://127.0.0.1:3080', 950);
+      // 2. Local bridge on 127.0.0.1:3080 (only if allowed by browser without Local Network Access block)
+      const localBridge = await probeHealthEndpoint('http://127.0.0.1:3080', 750);
       if (localBridge.ok) {
         const gwPort = localBridge.voiceGatewayPort ?? 3081;
         const canUseWs = window.location.protocol !== 'https:';
@@ -52,7 +51,7 @@ export async function resolveRuntimeBackend(): Promise<RuntimeResolution> {
         };
       }
 
-      // 3. Pure static portable mode (PGlite WASM + pre-mastered Aoede 48kHz pack)
+      // 3. Standalone Open-Source Browser Mode (Lock-Free PGlite RAM + Whisper-Base ONNX + Qwen2.5 WebGPU + Voice Pack)
       return {
         mode: 'browser-portable',
         serverBaseUrl: null,
@@ -61,6 +60,14 @@ export async function resolveRuntimeBackend(): Promise<RuntimeResolution> {
     })();
   }
   return runtimeResolutionPromise;
+}
+
+export function forcePortableFallbackMode(): void {
+  runtimeResolutionPromise = Promise.resolve({
+    mode: 'browser-portable',
+    serverBaseUrl: null,
+    voiceWsUrl: null,
+  });
 }
 
 export async function detectRuntimeMode(): Promise<'server' | 'browser-portable'> {
@@ -80,18 +87,33 @@ export async function apiFetch<T = unknown>(
   }
 
   const targetUrl = `${resolved.serverBaseUrl}${path}`;
-  const res = await fetch(targetUrl, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      'x-operator-token': operatorToken,
-      ...(options.headers ?? {}),
-    },
-  });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 5500);
 
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error((data as { error?: string }).error ?? `Erro HTTP ${res.status}`);
+  try {
+    const res = await fetch(targetUrl, {
+      ...options,
+      signal: ctrl.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-operator-token': operatorToken,
+        ...(options.headers ?? {}),
+      },
+    });
+    clearTimeout(timer);
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error((data as { error?: string }).error ?? `Erro HTTP ${res.status}`);
+    }
+    return data as T;
+  } catch {
+    clearTimeout(timer);
+    // Automatic self-healing failover! If local bridge times out or Chrome 158 blocks 127.0.0.1, seamlessly switch to in-browser PGlite + Open-Source AI!
+    if (resolved.serverBaseUrl !== '') {
+      forcePortableFallbackMode();
+    }
+    const { handleBrowserApiRequest } = await import('./browser-runtime.js');
+    return handleBrowserApiRequest<T>(path, operatorToken, options);
   }
-  return data as T;
 }
