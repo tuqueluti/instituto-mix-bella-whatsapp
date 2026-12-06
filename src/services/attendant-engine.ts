@@ -1101,10 +1101,22 @@ export async function handleConversationTurn(
           }
 
           openQuestion = `Saber em qual cidade deseja estudar ${currentFormation.official_name}`;
-          replyText = `${introGreeting}No curso de **${currentFormation.official_name}**${lineInfo}, ${syllabusPhrase}${currentFormation.reference_duration ? ` (referência nacional de ${currentFormation.reference_duration})` : ''}.${compareNote} Em qual cidade você quer estudar?`;
+          if (input.interactiveHumanMode) {
+            const fmtName = input.modality === 'voice_call_turn' ? currentFormation.official_name : `**${currentFormation.official_name}**`;
+            const durPiece = currentFormation.reference_duration ? `, com duração média de ${currentFormation.reference_duration}` : '';
+            const cleanTopic = syllabusTwo[0] && !/ementa completa/i.test(syllabusTwo[0])
+              ? `você pratica ${syllabusTwo[0].toLowerCase()}`
+              : 'as aulas são bem práticas em laboratório';
+            replyText = `${introGreeting}Boa escolha! Em ${fmtName}${lineInfo} ${cleanTopic}${durPiece}. De qual cidade você fala comigo pra eu olhar as turmas da unidade mais próxima?`;
+          } else {
+            replyText = `${introGreeting}No curso de **${currentFormation.official_name}**${lineInfo}, ${syllabusPhrase}${currentFormation.reference_duration ? ` (referência nacional de ${currentFormation.reference_duration})` : ''}.${compareNote} Em qual cidade você quer estudar?`;
+          }
         } else if (!activeCity && asksFinancialPriceOrSchedule) {
           openQuestion = `Informar cidade para consultar valor/horário de ${currentFormation.official_name}`;
-          replyText = `${introGreeting}Para confirmar o valor e as turmas abertas de **${currentFormation.official_name}**, preciso olhar a oferta vigente da escola. Em qual cidade você pretende estudar?`;
+          const fmtName = input.interactiveHumanMode && input.modality === 'voice_call_turn'
+            ? currentFormation.official_name
+            : `**${currentFormation.official_name}**`;
+          replyText = `${introGreeting}Pra eu te passar o valor certinho e os horários de ${fmtName}, me conta em qual cidade você quer estudar?`;
         } else {
           // We HAVE both currentFormation AND activeCity -> Call localizar_unidade_e_consultar_oferta!
           const tLoc = Date.now();
@@ -1153,6 +1165,13 @@ export async function handleConversationTurn(
           else {
             const unit = locOut.selectedUnit!;
             activeUnitId = unit.id;
+            const humanUnitName = unit.name.replace(/^\[DEMO\]\s*/i, '').trim();
+            const fmtCourse =
+              input.interactiveHumanMode && input.modality === 'voice_call_turn'
+                ? currentFormation.official_name
+                : `**${currentFormation.official_name}**`;
+            const niceShift = (s: string | null | undefined) =>
+              !s ? '' : s === 'manha' ? 'manhã' : s === 'sabado' ? 'sábado' : s;
 
             // Did user ask to apply another city's discount/price?
             const mentionsOtherSchoolDiscount = /\b(desconto de outra|preco da outra|mesmo valor de nova veneza|mesmo desconto de)\b/.test(
@@ -1172,14 +1191,18 @@ export async function handleConversationTurn(
                 validUntil: exp.valid_until,
                 unitName: unit.name,
               });
-              replyText = `${introGreeting}Na ${unit.name}, a última tabela comercial publicada para **${currentFormation.official_name}** venceu em ${expDate}, então o valor vigente está pendente de atualização no sistema. Quer que eu encaminhe para a equipe de matrículas da unidade confirmar o valor atualizado pra você?`;
+              replyText = input.interactiveHumanMode
+                ? `${introGreeting}Na ${humanUnitName}, a tabela anterior de ${fmtCourse} fechou em ${expDate} e a secretaria está atualizando os novos valores. Quer que eu peça pra consultora da unidade te passar o valor atualizado?`
+                : `${introGreeting}Na ${unit.name}, a última tabela comercial publicada para **${currentFormation.official_name}** venceu em ${expDate}, então o valor vigente está pendente de atualização no sistema. Quer que eu encaminhe para a equipe de matrículas da unidade confirmar o valor atualizado pra você?`;
             } else if (locOut.validOffers.length === 0) {
               // Course exists nationally, absent locally in this city!
               openQuestion = `Verificar previsão de abertura de ${currentFormation.official_name} na ${unit.name}`;
-              replyText = `${introGreeting}O curso de **${currentFormation.official_name}** consta no catálogo nacional (${currentFormation.short_description.toLowerCase()}), mas a ${unit.name} ainda não publicou turma ou valores vigentes para esta formação. Quer que eu encaminhe sua pergunta para a unidade confirmar previsão de abertura?`;
+              replyText = input.interactiveHumanMode
+                ? `${introGreeting}Temos o curso de ${fmtCourse} aqui no Instituto Mix com aulas bem práticas, e a unidade ${humanUnitName} está fechando as datas da próxima turma. Quer que eu já deixe seu contato pra te avisarem em primeira mão?`
+                : `${introGreeting}O curso de **${currentFormation.official_name}** consta no catálogo nacional (${currentFormation.short_description.toLowerCase()}), mas a ${unit.name} ainda não publicou turma ou valores vigentes para esta formação. Quer que eu encaminhe sua pergunta para a unidade confirmar previsão de abertura?`;
             } else if (activeShift && !locOut.requestedShiftOffer) {
               // Valid offers exist in OTHER shifts, but the requested shift (e.g. 'noite' in Criciúma Confeitaria!) is missing!
-              const otherShifts = locOut.validOffers.map((o) => `${o.shift} (${o.schedule_label ?? 'confirmado'})`).join(' e ');
+              const otherShifts = locOut.validOffers.map((o) => `${niceShift(o.shift)} (${o.schedule_label ?? 'confirmado'})`).join(' e ');
               openQuestion = `Confirmar disponibilidade de turma no turno da ${activeShift} para ${currentFormation.official_name} na ${unit.name}`;
               for (const vo of locOut.validOffers) {
                 sources.push({
@@ -1190,7 +1213,9 @@ export async function handleConversationTurn(
                   unitName: unit.name,
                 });
               }
-              replyText = `${introGreeting}Para o turno da **${activeShift}**, a ${unit.name} ainda não tem grade local vigente publicada de **${currentFormation.official_name}** (no momento constam turmas abertas de ${otherShifts}). Quer que eu encaminhe sua pergunta para a equipe da unidade confirmar se haverá abertura à ${activeShift}?`;
+              replyText = input.interactiveHumanMode
+                ? `${introGreeting}No momento a ${humanUnitName} está com turmas abertas de ${fmtCourse} nos turnos da ${otherShifts}, e ainda não abriu grade à ${niceShift(activeShift)}. Algum desses horários funciona pra você ou quer que eu consulte previsão pra ${niceShift(activeShift)}?`
+                : `${introGreeting}Para o turno da **${activeShift}**, a ${unit.name} ainda não tem grade local vigente publicada de **${currentFormation.official_name}** (no momento constam turmas abertas de ${otherShifts}). Quer que eu encaminhe sua pergunta para a equipe da unidade confirmar se haverá abertura à ${activeShift}?`;
             } else {
               // Active valid offer matched!
               const offer: LocalOfferRow = locOut.requestedShiftOffer ?? locOut.validOffers[0]!;
@@ -1217,7 +1242,18 @@ export async function handleConversationTurn(
                 offer.known_seats !== null ? `${offer.known_seats} vagas informadas` : 'vagas sob consulta';
 
               openQuestion = null;
-              replyText = `${introGreeting}${otherSchoolNotice}${syllabusIntro}Na **${unit.name}** (${unit.address}), a turma vigente de **${currentFormation.official_name}** no turno da **${offer.shift}** está prevista para ${offer.schedule_label ?? 'horário local'}, com início em ${offer.start_date ? new Date(`${offer.start_date}T12:00:00Z`).toLocaleDateString('pt-BR') : 'data a confirmar'}, ${seatsPiece} e ${pricePiece}. Você prefere registrar interesse nessa turma, receber o link oficial aqui no chat ou agendar uma ligação pelo WhatsApp?`;
+              if (input.interactiveHumanMode) {
+                const startDateBr = offer.start_date
+                  ? new Date(`${offer.start_date}T12:00:00Z`).toLocaleDateString('pt-BR')
+                  : 'data próxima';
+                const humanPrice = offer.price_brl
+                  ? `por R$ ${Number(offer.price_brl).toFixed(2).replace('.', ',')} mensais`
+                  : 'com valor sob consulta na unidade';
+                const humanSeats = offer.known_seats !== null ? ` e restam ${offer.known_seats} vagas` : '';
+                replyText = `${introGreeting}${otherSchoolNotice}Olha que boa notícia: na ${humanUnitName} temos turma de ${fmtCourse} no turno da ${niceShift(offer.shift)} (${(offer.schedule_label ?? 'horário confirmado').toLowerCase()}), começando em ${startDateBr}, ${humanPrice}${humanSeats}. Esse horário fica bom pra sua rotina?`;
+              } else {
+                replyText = `${introGreeting}${otherSchoolNotice}${syllabusIntro}Na **${unit.name}** (${unit.address}), a turma vigente de **${currentFormation.official_name}** no turno da **${offer.shift}** está prevista para ${offer.schedule_label ?? 'horário local'}, com início em ${offer.start_date ? new Date(`${offer.start_date}T12:00:00Z`).toLocaleDateString('pt-BR') : 'data a confirmar'}, ${seatsPiece} e ${pricePiece}. Você prefere registrar interesse nessa turma, receber o link oficial aqui no chat ou agendar uma ligação pelo WhatsApp?`;
+              }
             }
           }
         }
