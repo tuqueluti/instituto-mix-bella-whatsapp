@@ -32,21 +32,36 @@ let cachedGeminiKey: string | null = null;
 let llamaServerCheckedAt = 0;
 let llamaServerAvailable = false;
 
+function polishHumanReply(raw: string, modality: 'text' | 'audio_note' | 'voice_call_turn'): string {
+  let out = raw
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/assistente virtual/gi, 'consultora')
+    .replace(/^bella:\s*/i, '')
+    .replace(/^["“]|["”]$/g, '')
+    .replace(/\s+—\s+/g, ', ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (modality === 'voice_call_turn') {
+    out = out.replace(/\*\*/g, '');
+  }
+  return out;
+}
+
 async function tryLocalLlamaCppCompletion(
   systemInstruction: string,
   userPrompt: string,
+  modality: 'text' | 'audio_note' | 'voice_call_turn',
 ): Promise<string | null> {
   if (typeof process === 'undefined' || !process.versions?.node || process.env.VITEST) return null;
 
   const baseUrl = (process.env.LOCAL_LLM_BASE_URL ?? 'http://127.0.0.1:8080').replace(/\/+$/, '');
   const now = Date.now();
 
-  // Fast 220ms health check cached for 30s so we never add latency when llama-server isn't started
-  if (!process.env.LOCAL_LLM_BASE_URL && now - llamaServerCheckedAt > 30000) {
+  if (!process.env.LOCAL_LLM_BASE_URL && now - llamaServerCheckedAt > 8000) {
     llamaServerCheckedAt = now;
     try {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 220);
+      const timer = setTimeout(() => ctrl.abort(), 180);
       const health = await fetch(`${baseUrl}/health`, { signal: ctrl.signal });
       clearTimeout(timer);
       llamaServerAvailable = health.ok;
@@ -58,7 +73,7 @@ async function tryLocalLlamaCppCompletion(
   if (!process.env.LOCAL_LLM_BASE_URL && !llamaServerAvailable) return null;
 
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 2200);
+  const timer = setTimeout(() => ctrl.abort(), 2400);
   try {
     const res = await fetch(`${baseUrl}/v1/chat/completions`, {
       method: 'POST',
@@ -66,23 +81,22 @@ async function tryLocalLlamaCppCompletion(
       signal: ctrl.signal,
       body: JSON.stringify({
         messages: [
-          { role: 'system', content: systemInstruction },
+          { role: 'system', content: `${systemInstruction}\n/no_think` },
           { role: 'user', content: userPrompt },
         ],
-        temperature: 0.45,
-        max_tokens: 110,
+        temperature: 0.55,
+        top_p: 0.9,
+        repeat_penalty: 1.12,
+        max_tokens: 135,
+        chat_template_kwargs: { enable_thinking: false },
       }),
     });
     clearTimeout(timer);
     if (!res.ok) return null;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const json = (await res.json()) as any;
-    const content = String(json?.choices?.[0]?.message?.content ?? '')
-      .replace(/<think>[\s\S]*?<\/think>/gi, '')
-      .replace(/assistente virtual/gi, 'consultora')
-      .replace(/\s+/g, ' ')
-      .trim();
-    return content.length > 8 ? content : null;
+    const content = polishHumanReply(String(json?.choices?.[0]?.message?.content ?? ''), modality);
+    return content.length > 10 ? content : null;
   } catch {
     clearTimeout(timer);
     return null;
@@ -92,6 +106,7 @@ async function tryLocalLlamaCppCompletion(
 async function tryBrowserOpenSourceQwen(
   systemInstruction: string,
   userPrompt: string,
+  modality: 'text' | 'audio_note' | 'voice_call_turn',
 ): Promise<string | null> {
   if (typeof window === 'undefined') return null;
   try {
@@ -99,7 +114,8 @@ async function tryBrowserOpenSourceQwen(
       '../client/bella-opensource-client.js'
     );
     if (!isBrowserQwenReady()) return null;
-    return await generateWithBrowserQwen(systemInstruction, userPrompt, 2400);
+    const raw = await generateWithBrowserQwen(systemInstruction, userPrompt, 2600);
+    return raw ? polishHumanReply(raw, modality) : null;
   } catch {
     return null;
   }
@@ -148,6 +164,46 @@ function formatShiftLabel(shift: string | null | undefined): string {
   return shift;
 }
 
+function buildConcreteCoursePracticeSummary(course: FormationRecord): string {
+  const realTopics = (course.published_syllabus ?? []).filter(
+    (t) =>
+      t &&
+      !/ementa completa|carga horaria detalhadas|ficha da formacao/i.test(
+        t.normalize('NFD').replace(/[\u0300-\u036f]/g, ''),
+      ),
+  );
+  if (realTopics.length >= 2) {
+    return realTopics.slice(0, 4).join(', ').toLowerCase();
+  }
+
+  const slug = course.slug.toLowerCase();
+  if (slug.includes('confeitaria')) {
+    return 'massas estruturadas e pão de ló, recheios firmes, ponto de bico, bolos decorados, doces pra encomenda e cálculo de custo pra venda';
+  }
+  if (slug.includes('panificacao')) {
+    return 'fermentação natural e biológica, pães artesanais e comerciais, massas doces, salgados assados e padronização de fornada';
+  }
+  if (slug.includes('cabeleireiro')) {
+    return 'lavatório e tratamento capilar, cortes femininos e masculinos, escova, colorimetria, mechas e atendimento real em salão-escola';
+  }
+  if (slug.includes('barbeiro') || slug.includes('barbearia')) {
+    return 'cortes em degradê na navalha e máquina, visagismo, modelagem de barba com toalha quente e fidelização de clientes';
+  }
+  if (slug.includes('manicure')) {
+    return 'cutilagem segura, esmaltação tradicional e em gel, biossegurança, spa dos pés e acabamento profissional';
+  }
+  if (slug.includes('maquiagem')) {
+    return 'preparação de pele resistente para diferentes tons, contorno, esfumado social e noivas, aplicação de cílios e atendimento';
+  }
+  if (slug.includes('farmacia')) {
+    return 'leitura de receitas, organização de medicamentos, primeiros socorros básicos, atendimento de balcão e rotina de drogaria';
+  }
+  if (realTopics.length === 1) {
+    return realTopics[0]!.toLowerCase();
+  }
+  return course.short_description.toLowerCase();
+}
+
 export function extractStudentFirstName(messages: RecentChatMessage[], currentText: string): string | null {
   const all = [...messages.filter((m) => m.sender_role === 'contact').map((m) => m.body), currentText];
   for (let i = all.length - 1; i >= 0; i--) {
@@ -168,10 +224,13 @@ export async function tryNaturalHumanContinuation(
 ): Promise<HumanContinuationOutput> {
   const n = ctx.normalizedText;
   const studentName = extractStudentFirstName(ctx.recentMessages, ctx.userText);
-  const nameVocative = studentName ? `, ${studentName}` : '';
-  const intro = ctx.isFirstTurn ? 'Oi! Aqui é a Bella, do Instituto Mix. ' : '';
   const lastAssistantMsg =
     [...ctx.recentMessages].reverse().find((m) => m.sender_role === 'assistant')?.body ?? '';
+  // Only use student's name occasionally (if not used in Bella's immediately previous message!) so it sounds natural, never repetitive
+  const usedNameLastTurn = studentName ? lastAssistantMsg.includes(studentName) : false;
+  const nameVocative = studentName && !usedNameLastTurn ? `, ${studentName}` : '';
+  const intro = ctx.isFirstTurn ? 'Oi! Aqui é a Bella, do Instituto Mix. ' : '';
+  const bold = (s: string) => (ctx.modality === 'voice_call_turn' ? s : `**${s}**`);
 
   const course = ctx.currentFormation;
   const cleanUnit = cleanUnitDisplay(ctx.unitName);
@@ -190,7 +249,7 @@ export async function tryNaturalHumanContinuation(
     if (/\b(ouvindo|ouve|esta ai|alo)\b/.test(n)) {
       return {
         handled: true,
-        replyText: `${intro}Tô te ouvindo super bem${nameVocative}! Pode me contar: qual curso ou área você tem vontade de conhecer no Instituto Mix?`,
+        replyText: `${intro}Tô te ouvindo clarinho${nameVocative}! Pode falar comigo: qual curso ou área você tem curiosidade de conhecer?`,
       };
     }
     if (ctx.isFirstTurn) {
@@ -203,20 +262,20 @@ export async function tryNaturalHumanContinuation(
     if (course) {
       return {
         handled: true,
-        replyText: `Tudo ótimo por aqui${nameVocative}! Estávamos falando sobre **${course.official_name}**${ctx.activeCity ? ` em ${ctx.activeCity}` : ''}. Ficou alguma dúvida sobre como funcionam as aulas ou os horários?`,
+        replyText: `Tudo ótimo por aqui${nameVocative}! A gente estava falando sobre ${bold(course.official_name)}${ctx.activeCity ? ` em ${ctx.activeCity}` : ''}. O que você quer que eu te explique melhor: o que aprende nas aulas práticas ou os horários da turma?`,
       };
     }
     return {
       handled: true,
-      replyText: `Oi${nameVocative}, tudo ótimo! Me diz o que você está pensando em estudar que eu já te explico direitinho.`,
+      replyText: `Oi${nameVocative}, tudo ótimo! Me conta o que você está pensando em estudar que já te explico como funciona na prática.`,
     };
   }
 
-  // 2. Identity check ("quem é você?", "com quem eu falo?", "você é robô?")
+  // 2. Identity check ("quem é você?", "você é robô?")
   if (/\b(quem e voce|com quem eu falo|qual seu nome|voce e robo|voce e humana|assistente)\b/.test(n)) {
     return {
       handled: true,
-      replyText: `Eu sou a Bella, do atendimento do Instituto Mix${nameVocative}! Tô aqui pra te ajudar a escolher seu curso, tirar dúvidas sobre aulas práticas e ver turmas na sua cidade. Qual área mais chama sua atenção?`,
+      replyText: `Eu sou a Bella, consultora de atendimento do Instituto Mix${nameVocative}! Tô aqui pra te explicar o que você aprende em cada curso e olhar os horários da escola mais perto de você. Qual área te interessa mais?`,
     };
   }
 
@@ -233,138 +292,166 @@ export async function tryNaturalHumanContinuation(
       handled: true,
       callShouldEnd: endsCall,
       replyText: endsCall
-        ? `Imagina${nameVocative}, foi um prazer falar com você! Qualquer coisa é só me chamar aqui no WhatsApp. Até logo!`
-        : `Imagina${nameVocative}, fico muito feliz em ajudar! Se pintar mais alguma dúvida sobre ${course ? course.official_name : 'os cursos'} ou quiser combinar uma visita na escola, é só me chamar aqui.`,
+        ? `Imagina${nameVocative}, foi ótimo conversar com você! Qualquer dúvida é só me chamar aqui no WhatsApp. Até logo!`
+        : `Imagina${nameVocative}, fico muito feliz em ajudar! Se quiser saber mais sobre ${course ? course.official_name : 'algum curso'} ou passar na escola pra conhecer os laboratórios, é só me chamar.`,
     };
   }
 
-  // 4. Conversational LLMs when interactiveHumanMode is active:
-  //    Priority: (A) Local llama.cpp Vulkan (MIT/Apache-2.0) -> (B) Browser Qwen2.5 WebGPU (Apache-2.0) -> (C) Fast Gemini Lite (< 2.6s)
+  // 4. Open-Source Local Vulkan LLM (Qwen3-4B ~300ms!) + Fast Cloud / WebGPU Conversational Brain
   if (ctx.interactiveHumanMode) {
     const recentHistoryText = ctx.recentMessages
       .slice(-8)
-      .map((m) => `${m.sender_role === 'contact' ? 'Aluno' : 'Bella'}: ${m.body}`)
+      .map((m) => `${m.sender_role === 'contact' ? 'Aluno' : 'Bella'}: ${m.body.replace(/\*\*/g, '')}`)
       .join('\n');
 
+    const concretePractice = course ? buildConcreteCoursePracticeSummary(course) : '';
+
     const factsSummary = [
+      studentName ? `Nome do aluno: ${studentName} (só use o nome se não tiver usado na fala anterior).` : '',
       course
-        ? `Curso em foco: ${course.official_name} (${course.line}, duração ref.: ${course.reference_duration ?? 'consultar'}, conteúdos: ${(course.published_syllabus ?? []).join('; ')}).`
-        : 'Curso em foco: ainda aberto. Áreas do Instituto Mix: Gastronomia (Confeitaria, Panificação, Culinária), Beleza e Estética (Cabeleireiro, Barbearia, Maquiagem, Manicure, Estética), Saúde (Atendente de Farmácia, Massoterapia, Auxiliar Veterinário, Cuidador), Tecnologia, Administração, Construção Civil (Elétrica, Climatização), Técnico Tecmix, EJA e Graduação Centro Universitário IM.',
-      ctx.activeCity ? `Cidade informada: ${ctx.activeCity}.` : 'Cidade: ainda não informada.',
-      ctx.unitName ? `Unidade local: ${cleanUnit} (${ctx.unitAddress ?? ''}).` : '',
+        ? `Curso ativo: ${course.official_name} (linha: ${course.line}, duração ref.: ${course.reference_duration ?? 'consultar na unidade'}, prática e conteúdos ensinados: ${concretePractice}).`
+        : 'Curso ainda em escolha. Opções fortes do Instituto Mix: Gastronomia (Confeitaria, Panificação, Culinária), Beleza e Estética (Cabeleireiro Profissional, Barbearia, Maquiagem, Manicure e Pedicure, Estética), Saúde (Atendente de Farmácia, Massoterapia, Auxiliar Veterinário, Cuidador de Idosos), Administração, Informática, Elétrica, Climatização, Técnico Tecmix e Graduação Centro Universitário IM.',
+      ctx.activeCity ? `Cidade do aluno: ${ctx.activeCity}.` : 'Cidade do aluno: ainda não informada.',
+      ctx.unitName ? `Unidade: ${cleanUnit} (${ctx.unitAddress ?? ''}).` : '',
       ctx.validOffers.length > 0
-        ? `Ofertas locais vigentes: ${ctx.validOffers
+        ? `Turmas vigentes nesta unidade: ${ctx.validOffers
             .map(
               (o) =>
-                `turno ${formatShiftLabel(o.shift)} (${o.schedule_label ?? ''}, início ${o.start_date ?? 'a confirmar'}, R$ ${o.price_brl ?? 'sob consulta'})`,
+                `turno ${formatShiftLabel(o.shift)} (${o.schedule_label ?? ''}, início ${o.start_date ?? 'a confirmar'}, ${o.known_seats ?? 'vagas sob consulta'} vagas, mensalidade R$ ${o.price_brl ? Number(o.price_brl).toFixed(2).replace('.', ',') : 'sob consulta'})`,
             )
             .join(' | ')}.`
-        : 'Ofertas locais: caso pergunte preço/vaga sem oferta acima, diga que precisa confirmar a cidade/unidade sem inventar valores.',
+        : 'Turmas locais: se o aluno perguntar preço exato ou vaga e não houver oferta listada acima, diga com transparência que precisa checar a tabela vigente da unidade na cidade dele, sem inventar valores.',
     ]
       .filter(Boolean)
       .join('\n');
 
     const systemInstruction = [
-      'Você é a Bella, consultora humana de atendimento do Instituto Mix no WhatsApp e em ligações.',
-      'REGRAS INEGOCIÁVEIS:',
-      '1. NUNCA diga "assistente virtual", "robô", "IA" ou "inteligência artificial". Você é simplesmente a Bella, do Instituto Mix (só se apresente no 1º turno).',
-      '2. Responda de forma ágil, calorosa, natural e 100% humana em português do Brasil ao que o aluno acabou de dizer, continuando o assunto sem repetir frases anteriores.',
-      '3. Seja concisa e responsiva (1 a 2 frases curtas, máximo 32 palavras), ideal para conversa falada rápida no telefone e WhatsApp, sem listas nem travessões.',
-      '4. Use APENAS os fatos verificados do banco sobre cursos, horários e valores; se faltar cidade ou dado local, pergunte de forma simples sem inventar preços.',
-      '5. Termine com uma pergunta curta e natural para manter o bate-papo fluindo.',
+      'Você é a Bella, consultora brasileira experiente e acolhedora do Instituto Mix, conversando ao vivo com um futuro aluno.',
+      'COMO FALAR COMO GENTE DE VERDADE:',
+      '1. Responda DIRETO à pergunta exata do aluno com informações concretas da ficha (se ele perguntar o que ensina no curso, cite 3 ou 4 práticas reais ensinadas nas aulas, nunca diga apenas "e muito mais").',
+      '2. PROIBIDO clichês vagos ou frases engessadas de robô: nunca use "Entendi perfeitamente!", "incríveis e muito mais", "fantástica", "assistente virtual", nem menus triplos como "você prefere A, B ou C?".',
+      '3. Use português falado natural do Brasil ("olha só", "na prática", "pra você", "tranquilo"), em 2 frases fluidas (28 a 52 palavras), sem asteriscos, sem listas e sem travessões.',
+      '4. Nunca repita o que você já disse na fala anterior e nunca invente preços que não estejam nos fatos verificados.',
+      '5. Feche com uma única pergunta simples e espontânea que continue o assunto do aluno.',
     ].join('\n');
 
-    const userPrompt = `HISTÓRICO RECENTE:\n${recentHistoryText || '(Início da conversa)'}\n\nFATOS VERIFICADOS DO BANCO:\n${factsSummary}\n\nNOVA FALA DO ALUNO (${ctx.modality}): "${ctx.userText}"\n\nResposta curta e natural da Bella:`;
+    const userPrompt = `CONVERSA ATÉ AGORA:\n${recentHistoryText || '(Início da ligação/conversa)'}\n\nFATOS VERIFICADOS:\n${factsSummary}\n\nALUNO DISSE AGORA: "${ctx.userText}"\n\nResposta humana, específica e natural da Bella:`;
 
-    // 4A. Local Open-Source llama.cpp Vulkan Server (ggml-org/llama.cpp + Qwen3/Qwen2.5)
-    const localLlamaReply = await tryLocalLlamaCppCompletion(systemInstruction, userPrompt);
-    if (localLlamaReply) {
+    // 4A. Local RX 6750 XT Vulkan Open-Source LLM (Qwen3-4B-Q4_K_M Apache-2.0 -> ~300ms, zero rate limits!)
+    const localLlamaReply = await tryLocalLlamaCppCompletion(systemInstruction, userPrompt, ctx.modality);
+    if (localLlamaReply && localLlamaReply !== lastAssistantMsg) {
       return { handled: true, replyText: localLlamaReply };
     }
 
-    // 4B. In-Browser Open-Source Qwen2.5-0.5B WebGPU Worker (@huggingface/transformers)
-    const browserQwenReply = await tryBrowserOpenSourceQwen(systemInstruction, userPrompt);
-    if (browserQwenReply) {
+    // 4B. In-Browser Qwen2.5 WebGPU Open-Source Worker
+    const browserQwenReply = await tryBrowserOpenSourceQwen(systemInstruction, userPrompt, ctx.modality);
+    if (browserQwenReply && browserQwenReply !== lastAssistantMsg) {
       return { handled: true, replyText: browserQwenReply };
     }
 
-    // 4C. Optional Fast Cloud Fallback (strict 2.6s timeout, single call so slow networks NEVER stall!)
+    // 4C. Fast Cloud LLM Fallback (gemini-flash-lite-latest ~1.1s + gemini-3.5-flash-lite)
     const apiKey = await getOptionalLocalGeminiKey();
     if (apiKey) {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 2600);
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            signal: ctrl.signal,
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: systemInstruction }] },
-              contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-              generationConfig: {
-                temperature: 0.5,
-                maxOutputTokens: 120,
-              },
-            }),
-          },
-        );
-        clearTimeout(timer);
-        if (res.ok) {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const json = (await res.json()) as any;
-          const llmReply = String(json?.candidates?.[0]?.content?.parts?.[0]?.text ?? '')
-            .replace(/assistente virtual/gi, 'consultora')
-            .replace(/\s+/g, ' ')
-            .trim();
-          if (llmReply.length > 8) {
-            return { handled: true, replyText: llmReply };
+      for (const chatModel of ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite']) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 4500);
+        try {
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${chatModel}:generateContent?key=${apiKey}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              signal: ctrl.signal,
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: systemInstruction }] },
+                contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+                generationConfig: {
+                  temperature: 0.55,
+                  maxOutputTokens: 150,
+                },
+              }),
+            },
+          );
+          clearTimeout(timer);
+          if (res.ok) {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const json = (await res.json()) as any;
+            const llmReply = polishHumanReply(
+              String(json?.candidates?.[0]?.content?.parts?.[0]?.text ?? ''),
+              ctx.modality,
+            );
+            if (llmReply.length > 10 && llmReply !== lastAssistantMsg) {
+              return { handled: true, replyText: llmReply };
+            }
           }
+        } catch {
+          clearTimeout(timer);
         }
-      } catch {
-        clearTimeout(timer);
       }
     }
   }
 
-  // 5. Busy routine / works all day / little time ("trabalho o dia todo", "correria", "fim de semana", "só posso à noite")
+  // 5. SPECIFIC SYLLABUS / "O QUE ENSINA NO CURSO?" / "COMO FUNCIONA A AULA PRÁTICA?"
   if (
-    /\b(trabalho o dia todo|trabalho dia todo|dia inteiro|rotina corrida|pouco tempo|so tenho tempo|fim de semana|final de semana|conciliar com o trabalho)\b/.test(
+    /\b(ensinam|ensina|aprende|aprender o que|o que tem no curso|o que ve no curso|conteudo|conteudos|materia|materias|grade|ementa|modulos|assuntos|aula pratica|aulas praticas|na pratica|material|materiais|ingrediente|ingredientes|apostila|laboratorio|como funciona a aula|como sao as aulas|como funciona|me fala mais|fala mais sobre|explica melhor)\b/.test(
+      n,
+    )
+  ) {
+    if (course) {
+      const practice = buildConcreteCoursePracticeSummary(course);
+      const followUp = !ctx.activeCity
+        ? 'Em qual cidade você mora pra eu olhar os dias de aula na unidade mais próxima?'
+        : matchedOffer
+          ? `Aqui na ${cleanUnit} temos turma na ${formatShiftLabel(matchedOffer.shift)} (${matchedOffer.schedule_label?.toLowerCase() ?? 'horário confirmado'}). Esse dia fica bom pra você?`
+          : 'Você busca fazer pra trabalhar por conta própria ou entrar rápido numa vaga da área?';
+      return {
+        handled: true,
+        replyText: `${intro}Olha só${nameVocative}, em ${bold(course.official_name)} as aulas são bem mão na massa no laboratório da escola: você aprende ${practice}, tudo acompanhado de perto pelo instrutor e com apostila própria. ${followUp}`,
+      };
+    }
+    return {
+      handled: true,
+      replyText: `${intro}Aqui no Instituto Mix você aprende praticando direto em laboratório com apostila própria desde as primeiras semanas${nameVocative}. Qual curso você quer que eu te detalhe o conteúdo?`,
+    };
+  }
+
+  // 6. Busy routine / works all day / little time
+  if (
+    /\b(trabalho o dia todo|trabalho dia todo|dia inteiro|rotina corrida|pouco tempo|so tenho tempo|fim de semana|final de semana|conciliar com o trabalho|consigo acompanhar)\b/.test(
       n,
     )
   ) {
     if (course) {
       return {
         handled: true,
-        replyText: `${intro}Fica super tranquilo conciliar${nameVocative}! Em **${course.official_name}** as aulas são enxutas, geralmente uma ou duas vezes na semana, com opções à noite ou sábado conforme a unidade. ${ctx.activeCity ? 'Qual dia ou turno encaixa melhor pra você?' : 'Em qual cidade você mora pra eu olhar os turnos disponíveis?'}`,
+        replyText: `${intro}Fica super tranquilo conciliar${nameVocative}! Em ${bold(course.official_name)} as aulas são enxutas, normalmente uma ou duas vezes na semana, com opções à noite ou aos sábados conforme a unidade. ${ctx.activeCity ? 'Qual dia ou turno encaixa melhor pra você?' : 'Em qual cidade você mora pra eu olhar os turnos disponíveis?'}`,
       };
     }
     return {
       handled: true,
-      replyText: `${intro}Entendo demais essa correria${nameVocative}! Quem trabalha o dia todo costuma adorar **Confeitaria**, **Barbearia**, **Cabeleireiro** ou **Atendente de Farmácia**, porque têm aulas práticas concentradas uma ou duas vezes na semana. Qual dessas áreas combina mais com você?`,
+      replyText: `${intro}Quem trabalha o dia todo costuma se dar muito bem em ${bold('Confeitaria')}, ${bold('Barbearia')}, ${bold('Cabeleireiro')} ou ${bold('Atendente de Farmácia')}${nameVocative}, porque têm aulas práticas concentradas uma ou duas vezes na semana. Alguma dessas áreas faz seu estilo?`,
     };
   }
 
-  // 6. Area exploration & career recommendation ("qual curso você indica", "quais cursos tem", "mudar de área", "beleza", "gastronomia", "saúde")
+  // 7. Area exploration & career recommendation
   if (/\b(beleza|estetica|salao|cabelo|unha|cilios|sobrancelha)\b/.test(n) && !course) {
     return {
       handled: true,
-      replyText: `${intro}A área da Beleza tem retorno muito rápido${nameVocative}! Os cursos mais procurados aqui no Instituto Mix são **Cabeleireiro Profissional**, **Barbearia**, **Manicure e Pedicure** e **Maquiagem**. Algum desses te chama mais atenção?`,
+      replyText: `${intro}A área da Beleza dá retorno rápido porque você já começa a atender clientes logo${nameVocative}! Os cursos mais fortes aqui são ${bold('Cabeleireiro Profissional')}, ${bold('Barbearia')}, ${bold('Manicure e Pedicure')} e ${bold('Maquiagem')}. Qual deles você tem mais vontade de aprender?`,
     };
   }
 
   if (/\b(comida|cozinha|doce|doces|gastronomia|culinaria|padaria)\b/.test(n) && !course) {
     return {
       handled: true,
-      replyText: `${intro}Gastronomia é uma delícia pra aprender e já vender por encomenda${nameVocative}! Temos **Confeitaria**, **Panificação** e **Culinária Profissional** com laboratório prático na escola. Você prefere a parte de bolos e doces ou salgados e pães?`,
+      replyText: `${intro}Na Gastronomia você aprende na cozinha da escola já pensando em vender por encomenda${nameVocative}! Temos ${bold('Confeitaria')}, ${bold('Panificação')} e ${bold('Culinária Profissional')}. Você curte mais bolos e doces ou a parte de pães e salgados?`,
     };
   }
 
   if (/\b(saude|clinica|hospital|remedio|cuidar de pessoas|veterinaria|pet)\b/.test(n) && !course) {
     return {
       handled: true,
-      replyText: `${intro}Na área de Saúde e Bem-Estar${nameVocative}, muita gente entra rápido no mercado com **Atendente de Farmácia**, **Massoterapia**, **Cuidador de Idosos** ou **Auxiliar Veterinário**. Qual deles tem mais a ver com seu perfil?`,
+      replyText: `${intro}Na área de Saúde${nameVocative}, tem muita procura por ${bold('Atendente de Farmácia')}, ${bold('Massoterapia')}, ${bold('Cuidador de Idosos')} e ${bold('Auxiliar Veterinário')}. Qual deles combina mais com você?`,
     };
   }
 
@@ -376,54 +463,31 @@ export async function tryNaturalHumanContinuation(
   ) {
     return {
       handled: true,
-      replyText: `${intro}Vamos descobrir juntos${nameVocative}! Hoje nossos alunos têm resultado muito rápido em **Gastronomia** (como Confeitaria), **Beleza e Barbearia**, **Saúde e Farmácia** ou **Administração e Tecnologia**. Qual dessas áreas combina mais com o seu jeito?`,
+      replyText: `${intro}Vamos achar o curso certo pro seu perfil${nameVocative}! Hoje nossos alunos têm retorno rápido em ${bold('Gastronomia')} (como Confeitaria), ${bold('Beleza e Barbearia')}, ${bold('Saúde e Farmácia')} ou ${bold('Administração e Tecnologia')}. Qual dessas áreas você se imagina fazendo?`,
     };
   }
 
-  // 7. Beginner / Zero experience reassurance
+  // 8. Beginner / Zero experience reassurance
   if (
     /\b(nunca fiz|nunca trabalhei|comeco do zero|comeca do zero|do zero|nao sei nada|iniciante|sou leig[oa]|sera que consigo|sera que dou conta|tenho medo|nao tenho experiencia|sem experiencia)\b/.test(
       n,
     )
   ) {
     if (course) {
-      const firstTopic = (course.published_syllabus ?? [])[0]?.toLowerCase() ?? 'a base fundamental';
+      const practice = buildConcreteCoursePracticeSummary(course);
       const tail = ctx.activeCity
         ? matchedOffer
-          ? `Na ${cleanUnit}, a turma da ${formatShiftLabel(matchedOffer.shift)} acompanha seu ritmo de perto. Quer saber como funciona a pré-reserva?`
-          : `Quer que eu verifique os horários disponíveis na sua unidade em ${ctx.activeCity}?`
+          ? `Na ${cleanUnit}, a turma da ${formatShiftLabel(matchedOffer.shift)} acompanha o seu ritmo passo a passo. Quer saber quando começa a próxima turma?`
+          : `Quer que eu olhe os horários disponíveis na unidade de ${ctx.activeCity}?`
         : 'Em qual cidade você pretende estudar pra eu olhar as turmas pra você?';
       return {
         handled: true,
-        replyText: `${intro}Pode vir sem receio nenhum${nameVocative}, o curso de **${course.official_name}** foi pensado justamente pra quem está começando do zero! O instrutor acompanha passo a passo desde ${firstTopic} até você pegar segurança total na prática. ${tail}`,
+        replyText: `${intro}Pode vir sem receio nenhum${nameVocative}, o curso de ${bold(course.official_name)} começa do zero! O professor pega na mão desde a base até você dominar ${practice}. ${tail}`,
       };
     }
     return {
       handled: true,
-      replyText: `${intro}Pode vir sem receio nenhum${nameVocative}, nossos cursos começam do zero e têm acompanhamento passo a passo em sala! Qual área você tem vontade de aprender primeiro?`,
-    };
-  }
-
-  // 8. Practical classes / materials / how classes work
-  if (
-    /\b(aula pratica|aulas praticas|na pratica|tem pratica|material|materiais|ingrediente|ingredientes|apostila|laboratorio|como funciona a aula|como sao as aulas|como funciona|presencial ou online)\b/.test(
-      n,
-    )
-  ) {
-    if (course) {
-      const topics = (course.published_syllabus ?? []).slice(0, 2).join(' e ').toLowerCase();
-      const modText = course.modality ? `na modalidade ${course.modality.toLowerCase()}` : 'com vivência prática guiada';
-      const nextStep = !ctx.activeCity
-        ? 'Em qual cidade você mora pra eu conferir a estrutura da unidade mais próxima?'
-        : 'Qual turno encaixa melhor na sua rotina: manhã, tarde ou noite?';
-      return {
-        handled: true,
-        replyText: `${intro}Em **${course.official_name}** você aprende colocando a mão na massa ${modText}, com apostila didática própria e prática direta em ${topics || 'projetos reais da profissão'}. Na primeira semana a escola já orienta tudo sobre o uso dos laboratórios e materiais de aula. ${nextStep}`,
-      };
-    }
-    return {
-      handled: true,
-      replyText: `${intro}Aqui no Instituto Mix as aulas unem apostila própria e prática guiada em laboratório pra você aprender fazendo de verdade${nameVocative}! Qual curso ou área você gostaria de conhecer?`,
+      replyText: `${intro}Pode ficar tranquilo${nameVocative}, nossas turmas começam do zero absoluto com acompanhamento prático em sala! Qual área você tem vontade de aprender primeiro?`,
     };
   }
 
@@ -436,26 +500,26 @@ export async function tryNaturalHumanContinuation(
     if (course) {
       const dur = course.reference_duration ?? 'duração ajustada conforme a grade da unidade';
       const schedInfo = matchedOffer?.schedule_label
-        ? `Na ${cleanUnit}, a turma vigente acontece às ${matchedOffer.schedule_label.toLowerCase()}.`
-        : 'As aulas geralmente acontecem uma ou duas vezes por semana pra conciliar tranquilo com o trabalho.';
+        ? `Na ${cleanUnit}, as aulas dessa turma rolam às ${matchedOffer.schedule_label.toLowerCase()}.`
+        : 'As aulas costumam acontecer uma ou duas vezes por semana pra encaixar tranquilo na rotina.';
       return {
         handled: true,
-        replyText: `${intro}O curso de **${course.official_name}** tem referência nacional de **${dur}**. ${schedInfo} ${ctx.activeCity ? 'Esse ritmo fica bom pra sua rotina?' : 'Em qual cidade você pretende estudar?'}`,
+        replyText: `${intro}O curso de ${bold(course.official_name)} tem duração média de referência de ${bold(dur)}. ${schedInfo} ${ctx.activeCity ? 'Esse ritmo fica bom pra sua semana?' : 'Em qual cidade você quer estudar?'}`,
       };
     }
   }
 
-  // 10. Prospective student asking about course certificate / career / income
+  // 10. Certificate / career / extra income
   if (
     /\b(tem certificado|ganha certificado|recebe certificado|certificado reconhecido|tem diploma|vale em todo o brasil|renda extra|ganhar dinheiro|trabalhar por conta|abrir meu proprio|mercado de trabalho)\b/.test(
       n,
     ) &&
     !/\b(emitir|validar|segunda via|meu certificado)\b/.test(n)
   ) {
-    const courseLabel = course ? `de **${course.official_name}**` : 'do Instituto Mix';
+    const courseLabel = course ? `de ${bold(course.official_name)}` : 'do Instituto Mix';
     return {
       handled: true,
-      replyText: `${intro}Sim! Ao concluir o curso ${courseLabel}, você recebe o certificado do Instituto Mix válido em todo o território nacional, ótimo tanto pra currículo quanto pra quem quer atender clientes próprios e fazer renda extra já durante os estudos. ${!ctx.activeCity ? 'Em qual cidade você quer estudar?' : course ? 'Você pensa em trabalhar por conta própria ou buscar vaga na área?' : 'Qual área você tem mais vontade de fazer?'}`,
+      replyText: `${intro}Recebe sim! Ao concluir o curso ${courseLabel} você sai com certificado do Instituto Mix válido em todo o Brasil, e muitos alunos já começam a pegar encomendas ou clientes durante as próprias aulas práticas. ${!ctx.activeCity ? 'Em qual cidade você mora?' : 'Seu plano é trabalhar por conta própria ou buscar vaga na área?'}`,
     };
   }
 
@@ -468,16 +532,12 @@ export async function tryNaturalHumanContinuation(
     if (course) {
       const prereq =
         course.prerequisites ??
-        'não exige experiência prévia na área; a secretaria apenas confere a faixa etária mínima da turma no ato da matrícula';
+        'não exige experiência anterior na área; a escola só confere a idade mínima da turma na matrícula';
       return {
         handled: true,
-        replyText: `${intro}Para **${course.official_name}**, o requisito de referência é: ${prereq.charAt(0).toLowerCase() + prereq.slice(1)} ${ctx.activeCity ? 'Quer que eu deixe uma pré-reserva pra você ou pro seu familiar conhecer a escola?' : 'Em qual cidade vocês moram?'}`,
+        replyText: `${intro}Em ${bold(course.official_name)}, ${prereq.charAt(0).toLowerCase() + prereq.slice(1)} ${ctx.activeCity ? 'Seria pra você mesmo ou pra algum familiar?' : 'Em qual cidade vocês moram?'}`,
       };
     }
-    return {
-      handled: true,
-      replyText: `${intro}A maioria dos nossos cursos profissionalizantes aceita jovens e adultos sem exigir experiência anterior${nameVocative}. Seria pra você mesmo ou pra um familiar, e em qual área?`,
-    };
   }
 
   // 12. Payment methods / installments / entry
@@ -487,11 +547,11 @@ export async function tryNaturalHumanContinuation(
     )
   ) {
     const priceRef = matchedOffer?.price_brl
-      ? `A mensalidade vigente na ${cleanUnit} está em R$ ${Number(matchedOffer.price_brl).toFixed(2).replace('.', ',')}, e lá `
-      : 'Na unidade ';
+      ? `Na ${cleanUnit}, a mensalidade vigente dessa turma é R$ ${Number(matchedOffer.price_brl).toFixed(2).replace('.', ',')}, e `
+      : 'Na unidade, ';
     return {
       handled: true,
-      replyText: `${intro}${priceRef}a equipe de matrículas trabalha com opções flexíveis em cartão, boleto ou Pix direto no atendimento presencial ou pelo consultor, sem você precisar enviar nenhum dado financeiro por aqui. Quer que eu registre seu interesse pra consultora te passar as opções de parcelamento certinhas?`,
+      replyText: `${intro}${priceRef}você consegue parcelar no cartão, boleto ou Pix direto com a secretaria, sem precisar passar nenhum dado financeiro aqui pelo chat. Quer que eu já deixe seu contato pré-reservado pra consultora te mostrar os planos?`,
     };
   }
 
@@ -500,20 +560,20 @@ export async function tryNaturalHumanContinuation(
     if (ctx.unitAddress && ctx.unitName) {
       return {
         handled: true,
-        replyText: `${intro}A **${cleanUnit}** fica na ${ctx.unitAddress}. Será um prazer te receber pra conhecer os laboratórios pessoalmente! Prefere que eu já avise a recepção da sua visita ou quer deixar seu interesse pré-cadastrado?`,
+        replyText: `${intro}A ${bold(cleanUnit)} fica na ${ctx.unitAddress}. Vale muito a pena passar lá pra conhecer os laboratórios de perto! Qual período do dia fica melhor pra você dar um pulinho na escola?`,
       };
     }
     return {
       handled: true,
-      replyText: `${intro}Me diz em qual cidade você está que eu já te passo o endereço certinho da unidade mais próxima pra você visitar!`,
+      replyText: `${intro}Me fala em qual cidade você está que já te passo o endereço certinho da escola mais próxima!`,
     };
   }
 
-  // 14. Positive shift/offer reaction or "vou pensar"
+  // 14. Positive reaction / confirmation ("gostei", "sábado fica ótimo", "quero", "pode ser", "sim")
   if (/\b(vou pensar|vou ver com|conversar em casa|falar com meu marido|falar com minha esposa|depois eu vejo)\b/.test(n)) {
     return {
       handled: true,
-      replyText: `${intro}Combinado${nameVocative}, conversa com calma sim! Se quiser, posso te mandar o link oficial com o resumo do curso aqui no chat pra ficar salvo com você. Quer que eu envie?`,
+      replyText: `${intro}Claro${nameVocative}, conversa com calma! Se quiser, te mando o link oficial com o resumo do curso aqui no WhatsApp pra você olhar junto em casa. Quer que eu envie?`,
     };
   }
 
@@ -521,7 +581,7 @@ export async function tryNaturalHumanContinuation(
     course &&
     ctx.activeCity &&
     matchedOffer &&
-    /\b(gostei|perfeito|otimo|legal|show|massa|fechou|fica bom|esse horario da|encaixa bem|tenho interesse|quero saber mais dessa turma|sim|quero sim|pode ser)\b/.test(
+    /\b(gostei|perfeito|otimo|legal|show|massa|fechou|fica bom|esse horario da|encaixa bem|tenho interesse|quero saber mais dessa turma|sim|quero sim|pode ser|combinado|bora|top)\b/.test(
       n,
     )
   ) {
@@ -529,28 +589,50 @@ export async function tryNaturalHumanContinuation(
     return {
       handled: true,
       openQuestion: null,
-      replyText: `Que notícia boa${nameVocative}! Essa turma da **${shiftNice}** (${matchedOffer.schedule_label ?? 'horário confirmado'}) na ${cleanUnit} está super procurada. Se quiser que eu já gere seu protocolo de pré-matrícula pra garantir prioridade na vaga, é só me dizer "quero fazer pré-matrícula", ou posso pedir pra te ligarem!`,
+      replyText: `Que notícia boa${nameVocative}! Essa turma da ${bold(shiftNice)} (${matchedOffer.schedule_label ?? 'horário confirmado'}) na ${cleanUnit} está com poucas vagas. Quer que eu já gere seu protocolo de pré-matrícula agora mesmo pra segurar sua prioridade?`,
     };
   }
 
-  // 15. Offline Anti-Repetition & Open-Ended Interactive Guard (prevents generic repeated menu dumps on GitHub Pages!)
+  // 15. Contextual Non-Repeating Human Continuation (NEVER outputs canned "Entendi perfeitamente!" twice!)
   if (ctx.interactiveHumanMode) {
     if (course && !ctx.activeCity) {
+      const practice = buildConcreteCoursePracticeSummary(course);
+      if (!lastAssistantMsg.includes(practice.slice(0, 18))) {
+        return {
+          handled: true,
+          replyText: `Em ${bold(course.official_name)} você pratica ${practice}. Me diz em qual cidade você mora pra eu conferir os dias e valores da escola aí perto!`,
+        };
+      }
       return {
         handled: true,
-        replyText: `Boa${nameVocative}! Sobre o curso de **${course.official_name}**, me conta em qual cidade você mora pra eu já conferir os horários e turmas da unidade mais próxima de você.`,
+        replyText: `Pra eu olhar as vagas e os turnos certinhos de ${bold(course.official_name)}, só me confirma de qual cidade você está falando comigo${nameVocative}?`,
       };
     }
+
     if (course && ctx.activeCity) {
+      const practice = buildConcreteCoursePracticeSummary(course);
+      if (!lastAssistantMsg.includes(practice.slice(0, 18))) {
+        return {
+          handled: true,
+          replyText: `No dia a dia de ${bold(course.official_name)} na ${cleanUnit}, você coloca a mão na massa em ${practice}${matchedOffer?.schedule_label ? `, com aulas ${matchedOffer.schedule_label.toLowerCase()}` : ''}. Quer que eu te explique sobre os materiais ou sobre a pré-matrícula?`,
+        };
+      }
+      if (matchedOffer && !lastAssistantMsg.includes('pré-matrícula')) {
+        return {
+          handled: true,
+          replyText: `Nessa turma da ${formatShiftLabel(matchedOffer.shift)} na ${cleanUnit}${matchedOffer.price_brl ? ` (R$ ${Number(matchedOffer.price_brl).toFixed(2).replace('.', ',')} por mês)` : ''}, a gente consegue deixar sua vaga pré-reservada sem compromisso. Quer que eu gere seu protocolo ou prefere receber a ficha por escrito?`,
+        };
+      }
       return {
         handled: true,
-        replyText: `Entendi perfeitamente${nameVocative}! Sobre **${course.official_name}** na ${cleanUnit}, você prefere tirar mais alguma dúvida sobre as aulas práticas, receber a ficha por escrito aqui no WhatsApp ou já garantir sua pré-reserva?`,
+        replyText: `Me conta mais um detalhe${nameVocative}: seu objetivo principal com ${bold(course.official_name)} é começar a atender clientes por conta própria ou buscar uma oportunidade rápida na área?`,
       };
     }
+
     if (!course && lastAssistantMsg.includes('Posso ajudar você a encontrar')) {
       return {
         handled: true,
-        replyText: `Me conta um pouquinho do que você gosta de fazer${nameVocative}: você se vê mais trabalhando com **Gastronomia**, **Beleza e Estética**, **Saúde** ou **Administração e Tecnologia**? Assim já te indico o curso ideal!`,
+        replyText: `Me conta um pouquinho do que você gosta${nameVocative}: você se vê mais na parte prática de ${bold('Gastronomia')} e ${bold('Beleza')}, ou prefere ${bold('Saúde')} e ${bold('Administração')}?`,
       };
     }
   }

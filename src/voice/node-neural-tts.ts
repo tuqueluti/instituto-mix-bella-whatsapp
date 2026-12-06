@@ -73,32 +73,38 @@ async function trySynthesizeAoedeTeaserWav(
 
     let b64: string | undefined;
     for (const cand of [
-      { model: 'gemini-3.1-flash-tts-preview', payload: spokenClean },
       { model: 'gemini-3.8-flash-lite-tts', payload: spokenClean },
       { model: 'gemini-3.8-flash-tts', payload: spokenClean },
-      { model: 'gemini-2.5-flash-preview-tts', payload: spokenClean },
     ]) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${cand.model}:generateContent?key=${apiKey}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: cand.payload }] }],
-          generationConfig: {
-            responseModalities: ['AUDIO'],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: { voiceName: 'Aoede' },
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 3800);
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${cand.model}:generateContent?key=${apiKey}`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: ctrl.signal,
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: cand.payload }] }],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName: 'Aoede' },
+                },
               },
             },
-          },
-        }),
-      });
-      if (res.ok) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const json = (await res.json()) as any;
-        b64 = json?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-        if (b64) break;
+          }),
+        });
+        clearTimeout(timer);
+        if (res.ok) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const json = (await res.json()) as any;
+          b64 = json?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+          if (b64) break;
+        }
+      } catch {
+        clearTimeout(timer);
       }
     }
     if (!b64) return null;

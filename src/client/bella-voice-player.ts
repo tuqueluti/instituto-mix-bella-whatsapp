@@ -299,6 +299,12 @@ export function stopBellaAudio(): { elapsedRatio: number } {
   }
 
   notifySpeaking(false);
+  const spec = BRAZILIAN_ACCENT_SPECS[currentSettings.accentId] ?? BRAZILIAN_ACCENT_SPECS.nacional;
+  notifyState({
+    state: 'studio-pack-ready',
+    detail: `Bella · Voz Aoede 48 kHz consistente (${spec.shortBadge})`,
+    progress: 100,
+  });
   flushFinishResolvers();
   return { elapsedRatio: ratio };
 }
@@ -322,7 +328,10 @@ export function warmupBellaNeuralWorkerInBackground(): void {
         .catch(() => undefined);
       setTimeout(() => {
         import('./bella-opensource-client.js')
-          .then(({ warmupBrowserWhisperStt }) => warmupBrowserWhisperStt())
+          .then(({ warmupBrowserWhisperStt, warmupBrowserQwenLlm }) => {
+            warmupBrowserWhisperStt();
+            setTimeout(() => warmupBrowserQwenLlm(), 4000);
+          })
           .catch(() => undefined);
       }, 1400);
     }
@@ -460,7 +469,7 @@ export async function speakBellaNeural(
         .filter(Boolean);
       const clauses: string[] = [];
       for (const c of rawClauses) {
-        if (clauses.length > 0 && clauses[clauses.length - 1]!.length < 28) {
+        if (clauses.length > 0 && clauses[clauses.length - 1]!.length < 12) {
           clauses[clauses.length - 1] = `${clauses[clauses.length - 1]} ${c}`;
         } else {
           clauses.push(c);

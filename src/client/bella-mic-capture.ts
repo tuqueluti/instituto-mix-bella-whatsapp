@@ -64,8 +64,8 @@ function encodeWav16kBase64(samples: Float32Array): string {
   writeStr(8, 'WAVE');
   writeStr(12, 'fmt ');
   view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true); // PCM
-  view.setUint16(22, 1, true); // Mono
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
   view.setUint32(24, 16000, true);
   view.setUint32(28, 32000, true);
   view.setUint16(32, 2, true);
@@ -87,6 +87,16 @@ function encodeWav16kBase64(samples: Float32Array): string {
     binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
   }
   return btoa(binary);
+}
+
+function normalizeForDedup(s: string): string {
+  return s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export async function startContinuousBellaMic(
@@ -119,7 +129,6 @@ export async function startContinuousBellaMic(
   analyser.fftSize = 1024;
   analyser.smoothingTimeConstant = 0.35;
 
-  // Direct zero-codec 16 kHz PCM capture (eliminates MediaRecorder WebM decode failures completely!)
   const scriptProc = meterCtx.createScriptProcessor(4096, 1, 1);
   const silentSink = meterCtx.createGain();
   silentSink.gain.value = 0;
@@ -148,12 +157,14 @@ export async function startContinuousBellaMic(
   let lastDeliveredNorm = '';
   let lastDeliveredAtMs = 0;
 
-  // Layer 1: Instant Streaming pt-BR Browser SpeechRecognition (0 MB download, < 150ms response!)
+  // Layer 1: Native Streaming pt-BR SpeechRecognition (when working, completely disables duplicate PCM fallback!)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const SpeechRecCtor = typeof window !== 'undefined' ? ((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition) : null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let recognition: any = null;
   let recognitionActive = false;
+  let speechRecProvenWorking = false;
+  let speechRecErrored = false;
   let pendingInterimText = '';
   let interimCommitTimer: number | null = null;
   let recognitionRestartTimer: number | null = null;
@@ -211,11 +222,21 @@ export async function startContinuousBellaMic(
     const cleaned = rawText.replace(/\s+/g, ' ').trim();
     if (cleaned.length < 2) return;
 
-    const norm = cleaned.toLowerCase();
+    const norm = normalizeForDedup(cleaned);
+    if (!norm) return;
     const now = Date.now();
-    if (norm === lastDeliveredNorm && now - lastDeliveredAtMs < 2400) {
+
+    // Prevent prefix/continuation duplicate triggers (e.g. "ensinam no" followed 200ms later by "ensinam no curso")
+    if (
+      lastDeliveredNorm &&
+      now - lastDeliveredAtMs < 4000 &&
+      (norm === lastDeliveredNorm ||
+        norm.startsWith(lastDeliveredNorm) ||
+        lastDeliveredNorm.startsWith(norm))
+    ) {
       return;
     }
+
     lastDeliveredNorm = norm;
     lastDeliveredAtMs = now;
     pendingInterimText = '';
@@ -227,6 +248,32 @@ export async function startContinuousBellaMic(
       closeHardwareOnly();
     }
     callbacks.onUtteranceTranscribed(cleaned);
+  };
+
+  const scheduleInterimSafetyCommit = () => {
+    if (interimCommitTimer !== null) {
+      window.clearTimeout(interimCommitTimer);
+    }
+    // Wait 1400ms after last speech result AND ensure user is actually silent on mic before forcing interim commit!
+    interimCommitTimer = window.setTimeout(() => {
+      interimCommitTimer = null;
+      if (cancelled || assistantSpeaking || !pendingInterimText.trim()) return;
+      if (Date.now() - lastAboveThresholdMs < 550) {
+        // User is still actively talking; wait a little longer so we never chop the end of their sentence!
+        scheduleInterimSafetyCommit();
+        return;
+      }
+      const toSend = pendingInterimText.trim();
+      pendingInterimText = '';
+      deliverUtterance(toSend);
+      if (recognition && !options.singleShot && !streamClosed) {
+        try {
+          recognition.abort();
+        } catch {
+          // onend will restart cleanly
+        }
+      }
+    }, 1400);
   };
 
   const safeStartRecognition = () => {
@@ -243,6 +290,9 @@ export async function startContinuousBellaMic(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         recognition.onresult = (event: any) => {
           if (cancelled || assistantSpeaking || Date.now() < cooldownUntilMs) return;
+          speechRecProvenWorking = true;
+          speechRecErrored = false;
+
           let finalTranscript = '';
           let interimTranscript = '';
           for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -271,28 +321,17 @@ export async function startContinuousBellaMic(
           if (cleanInterim) {
             pendingInterimText = cleanInterim;
             callbacks.onLivePreview?.(cleanInterim);
-            // Commit automatically after 720ms of pause if Chrome keeps result as interim!
-            interimCommitTimer = window.setTimeout(() => {
-              interimCommitTimer = null;
-              if (!cancelled && !assistantSpeaking && pendingInterimText.trim()) {
-                const toSend = pendingInterimText.trim();
-                pendingInterimText = '';
-                deliverUtterance(toSend);
-                // Cycle recognition cleanly so committed interim isn't re-emitted
-                if (recognition && !options.singleShot && !streamClosed) {
-                  try {
-                    recognition.abort();
-                  } catch {
-                    // onend will restart it
-                  }
-                }
-              }
-            }, 720);
+            scheduleInterimSafetyCommit();
           }
         };
 
-        recognition.onerror = () => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        recognition.onerror = (ev: any) => {
           recognitionActive = false;
+          const errCode = String(ev?.error ?? '');
+          if (errCode && errCode !== 'no-speech' && errCode !== 'aborted') {
+            speechRecErrored = true;
+          }
         };
 
         recognition.onend = () => {
@@ -309,6 +348,7 @@ export async function startContinuousBellaMic(
       recognitionActive = true;
     } catch {
       recognitionActive = false;
+      speechRecErrored = true;
     }
   };
 
@@ -316,8 +356,9 @@ export async function startContinuousBellaMic(
 
   scriptProc.onaudioprocess = (ev) => {
     if (streamClosed || cancelled || assistantSpeaking || Date.now() < cooldownUntilMs) return;
+    // Skip buffering PCM if native SpeechRecognition is already proven active and error-free!
+    if (speechRecProvenWorking && !speechRecErrored) return;
     const chan = ev.inputBuffer.getChannelData(0);
-    // Keep up to 15 seconds max in segment buffer (240,000 samples @ 16kHz)
     if (speechDetectedInSegment || pcmChunks16k.length < 6) {
       if (pcmChunks16k.length > 65) pcmChunks16k.shift();
       pcmChunks16k.push(downsampleTo16k(chan, meterCtx.sampleRate));
@@ -326,15 +367,14 @@ export async function startContinuousBellaMic(
 
   const runPcmFallbackTranscription = async (pcm16k: Float32Array) => {
     if (cancelled || fallbackBusy || pcm16k.length < 3200) return;
-    // Skip fallback if Web Speech API already delivered or is actively streaming words right now!
-    if (pendingInterimText.trim() || Date.now() - lastDeliveredAtMs < 1600) return;
+    if ((speechRecProvenWorking && !speechRecErrored) || pendingInterimText.trim()) return;
+    if (Date.now() - lastDeliveredAtMs < 2500) return;
 
     fallbackBusy = true;
     callbacks.onTranscribing(true);
     try {
       backend = await resolveRuntimeBackend();
 
-      // Layer 2: Local Server Persistent Faster-Whisper (MIT, ~250ms on raw 16kHz WAV!)
       if (backend.mode === 'server' && backend.serverBaseUrl !== null) {
         const audioBase64 = encodeWav16kBase64(pcm16k);
         const ctrl = new AbortController();
@@ -366,7 +406,6 @@ export async function startContinuousBellaMic(
         }
       }
 
-      // Layer 3: Browser Open-Source Whisper-Tiny q8 ONNX (never block UI if model hasn't finished caching yet!)
       if (!cancelled) {
         if (!isBrowserWhisperReady()) {
           warmupBrowserWhisperStt();
@@ -389,7 +428,7 @@ export async function startContinuousBellaMic(
   };
 
   const finalizePcmSegment = (forceFlush = false) => {
-    if (pendingInterimText.trim()) {
+    if (pendingInterimText.trim() && forceFlush) {
       const immediate = pendingInterimText.trim();
       pendingInterimText = '';
       if (interimCommitTimer !== null) {
@@ -400,21 +439,31 @@ export async function startContinuousBellaMic(
       return;
     }
 
+    // If native SpeechRecognition is proven working, let its own onresult(isFinal) deliver the complete sentence!
+    if (speechRecProvenWorking && !speechRecErrored) {
+      resetSegmentBuffer();
+      return;
+    }
+
     const validSpeech =
       forceFlush || (speechDetectedInSegment && voicedFramesCount >= 6 && peakRmsInSegment >= 0.020);
     const snapshot = validSpeech && pcmChunks16k.length > 0 ? concatFloat32(pcmChunks16k) : null;
     resetSegmentBuffer();
 
     if (snapshot && snapshot.length >= 3200) {
-      // Give Web Speech API 260ms head start to emit its native final result before firing PCM fallback!
       const capturedAt = Date.now();
       window.setTimeout(() => {
-        if (!cancelled && lastDeliveredAtMs < capturedAt && !pendingInterimText.trim()) {
+        if (
+          !cancelled &&
+          !(speechRecProvenWorking && !speechRecErrored) &&
+          lastDeliveredAtMs < capturedAt &&
+          !pendingInterimText.trim()
+        ) {
           void runPcmFallbackTranscription(snapshot);
         } else if (options.singleShot && !streamClosed) {
           closeHardwareOnly();
         }
-      }, 260);
+      }, 450);
     } else if (options.singleShot) {
       closeHardwareOnly();
     }
@@ -465,7 +514,7 @@ export async function startContinuousBellaMic(
     if (speechDetectedInSegment) {
       const spokenDurationMs = now - speechStartMs;
       const silenceElapsedMs = now - lastAboveThresholdMs;
-      if ((spokenDurationMs >= 320 && silenceElapsedMs >= 560) || spokenDurationMs >= 13000) {
+      if ((spokenDurationMs >= 360 && silenceElapsedMs >= 680) || spokenDurationMs >= 14000) {
         finalizePcmSegment(false);
       }
     }

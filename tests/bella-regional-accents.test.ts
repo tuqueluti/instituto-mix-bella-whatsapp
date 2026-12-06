@@ -185,6 +185,27 @@ describe('Bella Neural Voice Engine · Sotaques Regionais do Brasil e Sandhi Con
 
     expect(lastReply).toContain('Cabeleireiro');
 
+    // Regression check for specific syllabus inquiry ("Queria saber o que que eles ensinam no curso")
+    await handleConversationTurn(db, {
+      contactWaId: '5548991112233',
+      contactName: 'Alexandre',
+      businessNumberId: 'bnum-criciuma',
+      modality: 'voice_call_turn',
+      text: 'quero fazer Confeitaria em Criciúma',
+      interactiveHumanMode: true,
+    });
+    const syllabusTurn = await handleConversationTurn(db, {
+      contactWaId: '5548991112233',
+      contactName: 'Alexandre',
+      businessNumberId: 'bnum-criciuma',
+      modality: 'voice_call_turn',
+      text: 'Queria saber o que que eles ensinam no curso',
+      interactiveHumanMode: true,
+    });
+    expect(syllabusTurn.replyText).not.toContain('Entendi perfeitamente!');
+    expect(syllabusTurn.replyText).not.toContain('**');
+    expect(syllabusTurn.replyText.toLowerCase()).toMatch(/massa|recheio|bolo|doce/);
+
     await db.close();
   });
 });

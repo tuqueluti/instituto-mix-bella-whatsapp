@@ -125,6 +125,7 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
 
   const callActiveRef = useRef(false);
   const assistantSpeakingRef = useRef(false);
+  const lastUserTurnRef = useRef<{ norm: string; atMs: number }>({ norm: '', atMs: 0 });
   const callMicCtrlRef = useRef<ContinuousMicController | null>(null);
   const voiceNoteCtrlRef = useRef<ContinuousMicController | null>(null);
   const sendTurnRef = useRef<(text: string, mod?: 'text' | 'audio_note') => Promise<void>>(async () => undefined);
@@ -261,6 +262,18 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
   const sendSimulatedTurn = async (textToSend: string, modality: 'text' | 'audio_note' = 'text') => {
     const trimmed = textToSend.trim();
     if (!trimmed) return;
+    const normTurn = trimmed.toLowerCase().replace(/\s+/g, ' ');
+    const nowTurnMs = Date.now();
+    if (
+      lastUserTurnRef.current.norm &&
+      nowTurnMs - lastUserTurnRef.current.atMs < 2800 &&
+      (normTurn === lastUserTurnRef.current.norm ||
+        normTurn.startsWith(lastUserTurnRef.current.norm) ||
+        lastUserTurnRef.current.norm.startsWith(normTurn))
+    ) {
+      return;
+    }
+    lastUserTurnRef.current = { norm: normTurn, atMs: nowTurnMs };
     unlockBellaAudioGesture();
     setInputText('');
 
@@ -363,11 +376,12 @@ export const WhatsAppSimulator: React.FC<SimulatorProps> = ({
         setBellaThinking(false);
         cs.conversationId = turnOut.conversationId;
         if (turnOut.replyText) {
-          setLastSpokenFull(turnOut.replyText);
+          const cleanCallReply = turnOut.replyText.replace(/\*\*/g, '');
+          setLastSpokenFull(cleanCallReply);
           setLastCallTelemetry(`Resposta da Bella em ${Date.now() - turnStartedMs}ms · escuta contínua ativa`);
-          appendEntry('bot', 'Bella (chamada)', turnOut.replyText);
+          appendEntry('bot', 'Bella (chamada)', cleanCallReply);
           onActivity(turnOut.conversationId);
-          speakBellaNeural(turnOut.replyText)
+          speakBellaNeural(cleanCallReply)
             .then(() => {
               if (turnOut.callShouldEnd) {
                 void hangupCall();
