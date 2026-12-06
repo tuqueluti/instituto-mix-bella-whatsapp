@@ -221,6 +221,8 @@ const STOPWORDS = new Set([
   'bela',
   'instituto',
   'mix',
+  'profissional',
+  'profissionais',
 ]);
 
 const SEMANTIC_SYNONYMS: Array<{ terms: string[]; targetIds: string[]; boost: number; label: string }> = [
@@ -395,11 +397,11 @@ export async function buscarFormacoes(
 
     for (const tok of tokens) {
       const nameWords = normName.split(' ').filter((w) => w.length >= 3 && !STOPWORDS.has(w));
-      if (nameWords.some((w) => w === tok || (tok.length >= 4 && (w.startsWith(tok) || tok.startsWith(w))))) {
-        score += 18;
+      if (nameWords.some((w) => w === tok || (tok.length >= 5 && (w.startsWith(tok) || tok.startsWith(w))))) {
+        score += 28;
         matchedTerms.add(tok);
       } else if (normAliases.some((a) => a.split(' ').includes(tok))) {
-        score += 12;
+        score += 24;
         matchedTerms.add(tok);
       } else if (tok.length >= 4 && normSyllabus.split(' ').includes(tok)) {
         score += 6;

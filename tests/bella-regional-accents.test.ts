@@ -159,9 +159,11 @@ describe('Bella Neural Voice Engine · Sotaques Regionais do Brasil e Sandhi Con
       'trabalho o dia todo, qual curso você me indica?',
       'gosto muito da área da beleza e salão',
       'quem é você?',
+      'quero saber sobre Cabeleireiro em Criciúma',
     ];
 
     const seen = new Set<string>();
+    let lastReply = '';
     for (const text of openTurns) {
       const t0 = Date.now();
       const out = await handleConversationTurn(db, {
@@ -178,7 +180,10 @@ describe('Bella Neural Voice Engine · Sotaques Regionais do Brasil e Sandhi Con
       expect(out.replyText.toLowerCase()).not.toContain('assistente virtual');
       expect(seen.has(out.replyText)).toBe(false);
       seen.add(out.replyText);
+      lastReply = out.replyText;
     }
+
+    expect(lastReply).toContain('Cabeleireiro');
 
     await db.close();
   });
